@@ -786,22 +786,22 @@ void run_trios(void) {
     print_trio(&app.game.players[p]);
 }
 
-// Main
-// ----
+// CLI validation
+// --------------
 
 /**
- * Main function
+ * Validates the command-line arguments
  *
  * @param argc  The number of arguments
  * @param argv  The arguments
+ * @return      0 if valid, 1 otherwise
  */
-int main(int argc, char *argv[]) {
+int check_args(int argc, char *argv[]) {
   if (argc == 1 || strcmp(argv[1], "help") == 0) {
     if (argc > 2) {
       fprintf(stderr, "error: too many arguments\n");
       return 1;
     }
-    print_help();
   } else if (strcmp(argv[1], "hand") == 0) {
     if (argc < 3) {
       fprintf(stderr, "error: missing player key\n");
@@ -812,12 +812,24 @@ int main(int argc, char *argv[]) {
     } else if (argv[2][0] < 'a' || argv[2][0] > 'c' || argv[2][1] != '\0') {
       fprintf(stderr, "error: invalid player key '%s'\n", argv[2]);
       return 1;
-    } else {
-      run_hand(argv[2][0]);
     }
   } else if (argc > 2) {
     fprintf(stderr, "error: too many arguments\n");
     return 1;
+  }
+  return 0;
+}
+
+/**
+ * Dispatches the subcommand to the appropriate run function
+ *
+ * @param argc  The number of arguments
+ * @param argv  The arguments
+ * @return      0 on success, 1 otherwise
+ */
+int dispatch(int argc, char *argv[]) {
+  if (argc == 1 || strcmp(argv[1], "help") == 0) {
+    print_help();
   } else if (strcmp(argv[1], "players") == 0) {
     run_players();
   } else if (strcmp(argv[1], "current") == 0) {
@@ -834,6 +846,8 @@ int main(int argc, char *argv[]) {
     run_winner();
   } else if (strcmp(argv[1], "known") == 0) {
     run_known();
+  } else if (strcmp(argv[1], "hand") == 0) {
+    run_hand(argv[2][0]);
   } else if (strcmp(argv[1], "validate") == 0) {
     return run_validate();
   } else {
@@ -841,4 +855,18 @@ int main(int argc, char *argv[]) {
     return 1;
   }
   return 0;
+}
+
+// Main
+// ----
+
+/**
+ * Main function
+ *
+ * @param argc  The number of arguments
+ * @param argv  The arguments
+ */
+int main(int argc, char *argv[]) {
+  if (check_args(argc, argv) != 0) return 1;
+  return dispatch(argc, argv);
 }
