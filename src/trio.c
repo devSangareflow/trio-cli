@@ -673,6 +673,27 @@ int validate_board_values(const struct GameState *game) {
 }
 
 /**
+ * Validates that each player's trios list is sorted in ascending order
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_trios_sorted(const struct GameState *game) {
+  int result = 0;
+  for (int p = 0; p < 3; p++) {
+    for (int t = 1; t < game->players[p].num_trios; t++) {
+      if (game->players[p].trios[t] < game->players[p].trios[t - 1]) {
+        fprintf(stderr, "error: trios of player '%c' are not sorted\n",
+                'a' + p);
+        result = 1;
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+/**
  * Validates that all trios values are between 1 and 12
  *
  * @param game  The game state to validate
@@ -776,6 +797,7 @@ int validate_value_types(const struct GameState *game) {
   result |= validate_board_state_values(game);
   result |= validate_board_values(game);
   result |= validate_trios_values(game);
+  result |= validate_trios_sorted(game);
   result |= validate_hand_values(game);
   result |= validate_hand_sorted(game);
   result |= validate_known_values(game);

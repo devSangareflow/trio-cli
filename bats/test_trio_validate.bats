@@ -346,6 +346,27 @@ setup() {
   assert_stderr --partial "error: duplicate 'lowest' for player 'a' in known section"
 }
 
+# Unsorted trios
+# --------------
+
+@test "trio validate detects unsorted trios for player a" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_a_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: trios of player 'a' are not sorted"
+}
+
+@test "trio validate detects unsorted trios for player b" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_b_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: trios of player 'b' are not sorted"
+}
+
+@test "trio validate detects unsorted trios for player c" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_c_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: trios of player 'c' are not sorted"
+}
+
 # Mismatched turn action values
 # ------------------------------
 
