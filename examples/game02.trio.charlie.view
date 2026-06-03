@@ -3,6 +3,8 @@ players:
   b: Bob
   c: Charlie
 current: c
+turn:
+  - a lowest
 trios:
   a: 1 12
   b: 2

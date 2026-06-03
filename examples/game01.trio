@@ -3,6 +3,7 @@ players:
   b: Bob
   c: Charlie
 current: a
+turn:
 board_state: ? ? ? ? ? ? ? ? ?
 known:
   a:
