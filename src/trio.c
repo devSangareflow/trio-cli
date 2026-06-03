@@ -77,6 +77,28 @@ void read_game_state(struct GameState *state) {
   }
 }
 
+// Printing
+// --------
+
+/**
+ * Prints a single player
+ *
+ * @param state  The game state to print from
+ * @param n      The index of the player to print
+ */
+void print_player(struct GameState *state, int n) {
+  printf("%c: %s\n", 'a' + n, state->players[n]);
+}
+
+/**
+ * Prints the name of the current player
+ *
+ * @param state  The game state to print from
+ */
+void print_current(struct GameState *state) {
+  printf("%s\n", state->players[state->current]);
+}
+
 // Subcommands
 // -----------
 
@@ -87,7 +109,7 @@ void run_players(void) {
   struct GameState state;
   read_game_state(&state);
   for (int i = 0; i < 3; i++)
-    printf("%c: %s\n", 'a' + i, state.players[i]);
+    print_player(&state, i);
 }
 
 /**
@@ -96,7 +118,7 @@ void run_players(void) {
 void run_current(void) {
   struct GameState state;
   read_game_state(&state);
-  printf("%s\n", state.players[state.current]);
+  print_current(&state);
 }
 
 // Main
