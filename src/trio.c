@@ -254,6 +254,16 @@ void print_turn(const struct GameState *state) {
 }
 
 /**
+ * Prints the score of a single player
+ *
+ * @param state  The game state to print from
+ * @param n      The index of the player
+ */
+void print_score(const struct GameState *state, int n) {
+  printf("%s: %d\n", state->players[n], state->num_trios[n]);
+}
+
+/**
  * Prints the public view of the board
  *
  * @param state  The game state to print from
@@ -271,6 +281,16 @@ void print_board(const struct GameState *state) {
 
 // Subcommands
 // -----------
+
+/**
+ * Runs the score subcommand
+ */
+void run_score(void) {
+  struct GameState state;
+  read_game_state(&state);
+  for (int i = 0; i < 3; i++)
+    print_score(&state, i);
+}
 
 /**
  * Runs the board subcommand
@@ -339,6 +359,8 @@ int main(int argc, char *argv[]) {
     run_turn();
   else if (argc > 1 && strcmp(argv[1], "board") == 0)
     run_board();
+  else if (argc > 1 && strcmp(argv[1], "score") == 0)
+    run_score();
   else
     printf("Trio\n");
   return 0;
