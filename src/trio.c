@@ -137,7 +137,7 @@ void parse_current_line(struct GameState *state, const char *line) {
  * Parses a turn action line and stores it in the game state
  *
  * @param state  The game state to update
- * @param line   The line to parse (e.g. "  - a lowest\n")
+ * @param line   The line to parse
  */
 void parse_turn_line(struct GameState *state, char *line) {
   if (state->turn.num_actions >= 2) return;
@@ -172,7 +172,7 @@ void parse_trios_line(struct GameState *state, const char *line, int n) {
  * Parses the board line and stores the card values in the game state
  *
  * @param state  The game state to update
- * @param line   The line to parse (e.g. "board: 8 3 2 6 9 4 5 10 7\n")
+ * @param line   The line to parse
  */
 void parse_board_line(struct GameState *state, const char *line) {
   const char *p = line + 7;
@@ -190,7 +190,7 @@ void parse_board_line(struct GameState *state, const char *line) {
  * Parses the board_state line and stores the states in the game state
  *
  * @param state  The game state to update
- * @param line   The line to parse (e.g. "board_state: ? ? _ ? ? K ? ? ?\n")
+ * @param line   The line to parse
  */
 void parse_board_state_line(struct GameState *state, const char *line) {
   const char *p = line + 13;
@@ -210,7 +210,7 @@ void parse_board_state_line(struct GameState *state, const char *line) {
  * Parses a hand line and stores the card values in the game state
  *
  * @param state  The game state to update
- * @param line   The line to parse (e.g. "  a: 1 1 2 4 6 7 9 11 12\n")
+ * @param line   The line to parse
  * @param n      The index of the player
  */
 void parse_hand_line(struct GameState *state, const char *line, int n) {
@@ -228,7 +228,7 @@ void parse_hand_line(struct GameState *state, const char *line, int n) {
  *
  * @param state  The game state to update
  * @param line   The line to parse
- * @param n      The current player index (updated when a player key is found)
+ * @param n      The current player index
  */
 void parse_known_line(struct GameState *state, const char *line, int *n) {
   if (line[2] >= 'a' && line[2] <= 'c' && line[3] == ':') {
@@ -261,17 +261,31 @@ enum Section detect_section(const char *line) {
  * @param state    The game state to update
  * @param section  The current section
  * @param line     The line to parse
- * @param n        The player index counter (incremented for players/trios/hands)
+ * @param n        The player index counter
  */
 void parse_section_line(struct GameState *state, enum Section section,
                         char *line, int *n) {
   switch (section) {
-    case SECTION_PLAYERS: state->num_players_entries++; if (*n < 3) parse_player_line(state, line, (*n)++); break;
-    case SECTION_TRIOS:   state->num_trios_entries++;   if (*n < 3) parse_trios_line(state, line, (*n)++);  break;
-    case SECTION_TURN:    parse_turn_line(state, line);                                                     break;
-    case SECTION_HANDS:   state->num_hands_entries++;   if (*n < 3) parse_hand_line(state, line, (*n)++);   break;
-    case SECTION_KNOWN:   parse_known_line(state, line, n);       break;
-    default:                                                      break;
+    case SECTION_PLAYERS:
+      state->num_players_entries++;
+      if (*n < 3) parse_player_line(state, line, (*n)++);
+      break;
+    case SECTION_TRIOS:
+      state->num_trios_entries++;
+      if (*n < 3) parse_trios_line(state, line, (*n)++);
+      break;
+    case SECTION_TURN:
+      parse_turn_line(state, line);
+      break;
+    case SECTION_HANDS:
+      state->num_hands_entries++;
+      if (*n < 3) parse_hand_line(state, line, (*n)++);
+      break;
+    case SECTION_KNOWN:
+      parse_known_line(state, line, n);
+      break;
+    default:
+      break;
   }
 }
 
@@ -602,12 +616,12 @@ void run_known(void) {
 /**
  * Runs the hand subcommand
  *
- * @param argv  The arguments (argv[2] is the player key)
+ * @param key  The player key
  */
-void run_hand(char *argv[]) {
+void run_hand(char key) {
   struct GameState state;
   read_game_state(&state);
-  print_hand(&state.players[argv[2][0] - 'a']);
+  print_hand(&state.players[key - 'a']);
 }
 
 /**
@@ -703,7 +717,7 @@ int main(int argc, char *argv[]) {
       fprintf(stderr, "error: invalid player key '%s'\n", argv[2]);
       return 1;
     } else {
-      run_hand(argv);
+      run_hand(argv[2][0]);
     }
   } else if (argc > 2) {
     fprintf(stderr, "error: too many arguments\n");
