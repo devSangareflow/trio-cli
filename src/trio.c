@@ -727,6 +727,26 @@ int validate_known_values(const struct GameState *game) {
 }
 
 /**
+ * Validates that each player's hand is sorted in ascending order
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_hand_sorted(const struct GameState *game) {
+  int result = 0;
+  for (int p = 0; p < 3; p++) {
+    for (int c = 1; c < game->players[p].hand_size; c++) {
+      if (game->players[p].hand[c] < game->players[p].hand[c - 1]) {
+        fprintf(stderr, "error: hand of player '%c' is not sorted\n", 'a' + p);
+        result = 1;
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+/**
  * Validates that all hand card values are between 1 and 12
  *
  * @param game  The game state to validate
@@ -757,6 +777,7 @@ int validate_value_types(const struct GameState *game) {
   result |= validate_board_values(game);
   result |= validate_trios_values(game);
   result |= validate_hand_values(game);
+  result |= validate_hand_sorted(game);
   result |= validate_known_values(game);
   return result;
 }

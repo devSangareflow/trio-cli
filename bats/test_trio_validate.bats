@@ -346,6 +346,27 @@ setup() {
   assert_stderr --partial "error: duplicate 'lowest' for player 'a' in known section"
 }
 
+# Unsorted hand
+# -------------
+
+@test "trio validate detects unsorted hand for player a" {
+  run --separate-stderr $TRIO validate < $INVALID/hand_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: hand of player 'a' is not sorted"
+}
+
+@test "trio validate detects unsorted hand for player b" {
+  run --separate-stderr $TRIO validate < $INVALID/hand_b_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: hand of player 'b' is not sorted"
+}
+
+@test "trio validate detects unsorted hand for player c" {
+  run --separate-stderr $TRIO validate < $INVALID/hand_c_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: hand of player 'c' is not sorted"
+}
+
 # Wrong card counts
 # -----------------
 
