@@ -634,6 +634,41 @@ int validate_value_types(const struct GameState *game) {
 }
 
 /**
+ * Returns 1 if the turn action string is valid, 0 otherwise
+ *
+ * @param action  The action string to check
+ */
+int is_valid_turn_action(const char *action) {
+  if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ') {
+    return strcmp(action + 2, "lowest") == 0
+        || strcmp(action + 2, "highest") == 0;
+  }
+  if (strncmp(action, "board ", 6) == 0) {
+    int pos = action[6] - '0';
+    return action[7] == '\0' && pos >= 1 && pos <= 9;
+  }
+  return 0;
+}
+
+/**
+ * Validates the format of each turn action
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_turn_actions(const struct GameState *game) {
+  int result = 0;
+  for (int a = 0; a < game->turn.num_actions; a++) {
+    if (!is_valid_turn_action(game->turn.actions[a])) {
+      fprintf(stderr, "error: invalid turn action '%s'\n",
+              game->turn.actions[a]);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
  * Validates that all mandatory fields are present and not duplicated
  *
  * @param parsing  The parsing state to validate
@@ -768,6 +803,7 @@ int validate_game_state(const struct AppState *app) {
   result |= validate_entry_counts(&app->parsing);
   result |= validate_section_keys(&app->parsing);
   result |= validate_value_types(&app->game);
+  result |= validate_turn_actions(&app->game);
   result |= validate_current(&app->game);
   return result;
 }

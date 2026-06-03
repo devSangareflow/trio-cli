@@ -298,6 +298,27 @@ setup() {
   assert_stderr --partial "error: invalid known highest value 3"
 }
 
+# Invalid turn action format
+# --------------------------
+
+@test "trio validate detects invalid player key in turn action" {
+  run --separate-stderr $TRIO validate < $INVALID/turn_invalid_player_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: invalid turn action 'd lowest'"
+}
+
+@test "trio validate detects invalid direction in turn action" {
+  run --separate-stderr $TRIO validate < $INVALID/turn_invalid_direction.invalid
+  assert_failure 1
+  assert_stderr --partial "error: invalid turn action 'a middle'"
+}
+
+@test "trio validate detects invalid board position in turn action" {
+  run --separate-stderr $TRIO validate < $INVALID/turn_invalid_board_position.invalid
+  assert_failure 1
+  assert_stderr --partial "error: invalid turn action 'board 0'"
+}
+
 @test "trio validate detects invalid current player key" {
   run --separate-stderr $TRIO validate < $INVALID/current_invalid_key.invalid
   assert_failure 1
