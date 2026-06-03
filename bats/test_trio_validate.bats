@@ -346,6 +346,15 @@ setup() {
   assert_stderr --partial "error: duplicate 'lowest' for player 'a' in known section"
 }
 
+# Taken board position not in trios
+# ----------------------------------
+
+@test "trio validate detects taken board position not in trios" {
+  run --separate-stderr $TRIO validate < $INVALID/taken_board_not_in_trios.invalid
+  assert_failure 1
+  assert_stderr --partial "error: taken board position 2 (value 3) is not in any player's trios"
+}
+
 # Duplicate player name
 # ---------------------
 

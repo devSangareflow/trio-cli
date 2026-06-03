@@ -1029,6 +1029,33 @@ int validate_card_counts(const struct GameState *game) {
 }
 
 /**
+ * Validates that each taken board position matches a collected trio value
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_taken_board_positions(const struct GameState *game) {
+  int result = 0;
+  for (int c = 0; c < 9; c++) {
+    if (game->board.state[c] != '_') continue;
+    int v = game->board.cards[c];
+    int found = 0;
+    for (int p = 0; p < 3 && !found; p++) {
+      for (int t = 0; t < game->players[p].num_trios && !found; t++) {
+        if (game->players[p].trios[t] == v) found = 1;
+      }
+    }
+    if (!found) {
+      fprintf(stderr,
+              "error: taken board position %d (value %d) is not in any"
+              " player's trios\n", c + 1, v);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
  * Validates the app state and prints errors on stderr
  *
  * @param app  The app state to validate
@@ -1046,6 +1073,7 @@ int validate_game_state(const struct AppState *app) {
   result |= validate_turn_actions(&app->game);
   result |= validate_current(&app->game);
   result |= validate_card_counts(&app->game);
+  result |= validate_taken_board_positions(&app->game);
   return result;
 }
 
