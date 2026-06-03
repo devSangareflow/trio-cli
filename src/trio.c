@@ -136,9 +136,6 @@ struct AppState {
   struct ParsingState parsing;
 };
 
-// Parsing
-// -------
-
 /**
  * Parses a player line and stores the player's name in the game state
  *
@@ -357,6 +354,9 @@ void parse_section_line(struct AppState *app,
   }
 }
 
+// Initialization
+// --------------
+
 /**
  * Initializes the game state to default values
  *
@@ -398,6 +398,9 @@ void init_parsing_state(struct ParsingState *parsing) {
     parsing->known_highest_count[p] = 0;
   }
 }
+
+// Parsing
+// -------
 
 /**
  * Processes a single line from stdin
@@ -607,6 +610,29 @@ void print_known(const struct PlayerState *player) {
     print_known_cards(player, "highest", hi, player->hand_size - hi);
     printf("\n");
   }
+}
+
+/**
+ * Prints the help message
+ */
+void print_help(void) {
+  printf("Usage: trio [<subcommand>]\n");
+  printf("\n");
+  printf("Reads a game state from stdin and prints the result on stdout.\n");
+  printf("If no subcommand is provided, this help is printed.\n");
+  printf("\n");
+  printf("Subcommands:\n");
+  printf("  players      print the players\n");
+  printf("  current      print the current player\n");
+  printf("  board        print the board\n");
+  printf("  trios        print the collected trios\n");
+  printf("  score        print the scores\n");
+  printf("  winner       print the winner\n");
+  printf("  turn         print the current turn actions\n");
+  printf("  known        print the known cards per player\n");
+  printf("  validate     validate the game state from stdin\n");
+  printf("  hand <a|b|c> print the hand of a player\n");
+  printf("  help         print this help\n");
 }
 
 // Validation
@@ -914,32 +940,6 @@ int validate_game_state(const struct AppState *app) {
   return result;
 }
 
-// Help
-// ----
-
-/**
- * Prints the help message
- */
-void print_help(void) {
-  printf("Usage: trio [<subcommand>]\n");
-  printf("\n");
-  printf("Reads a game state from stdin and prints the result on stdout.\n");
-  printf("If no subcommand is provided, this help is printed.\n");
-  printf("\n");
-  printf("Subcommands:\n");
-  printf("  players      print the players\n");
-  printf("  current      print the current player\n");
-  printf("  board        print the board\n");
-  printf("  trios        print the collected trios\n");
-  printf("  score        print the scores\n");
-  printf("  winner       print the winner\n");
-  printf("  turn         print the current turn actions\n");
-  printf("  known        print the known cards per player\n");
-  printf("  validate     validate the game state from stdin\n");
-  printf("  hand <a|b|c> print the hand of a player\n");
-  printf("  help         print this help\n");
-}
-
 // Subcommands
 // -----------
 
@@ -1045,8 +1045,8 @@ void run_trios(void) {
     print_trio(&app.game.players[p]);
 }
 
-// CLI validation
-// --------------
+// CLI
+// ---
 
 /**
  * Validates the command-line arguments
