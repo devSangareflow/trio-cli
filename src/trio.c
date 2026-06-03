@@ -566,7 +566,10 @@ int main(int argc, char *argv[]) {
     run_hand(argv);
   else if (argc > 1 && strcmp(argv[1], "known") == 0)
     run_known();
-  else
+  else if (argc > 1 && strcmp(argv[1], "help") != 0) {
+    fprintf(stderr, "error: unknown subcommand '%s'\n", argv[1]);
+    return 1;
+  } else
     print_help();
   return 0;
 }

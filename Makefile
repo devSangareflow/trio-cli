@@ -13,7 +13,7 @@ $(BIN): $(SRC)
 	$(CC) $(CFLAGS) $(SRC) -o $(BIN)
 
 test: build
-	$(BATS) bats/test_trio.bats
+	$(BATS) bats/
 
 clean:
 	rm -rf bin
