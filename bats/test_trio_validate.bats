@@ -346,6 +346,15 @@ setup() {
   assert_stderr --partial "error: duplicate 'lowest' for player 'a' in known section"
 }
 
+# Duplicate player name
+# ---------------------
+
+@test "trio validate detects duplicate player name" {
+  run --separate-stderr $TRIO validate < $INVALID/duplicate_player_name.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate player name 'Alice'"
+}
+
 # Unsorted hand
 # -------------
 

@@ -883,6 +883,26 @@ int validate_fields(const struct ParsingState *parsing) {
 }
 
 /**
+ * Validates that all player names are unique
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_unique_player_names(const struct GameState *game) {
+  int result = 0;
+  for (int p = 0; p < 3; p++) {
+    for (int q = p + 1; q < 3; q++) {
+      if (strcmp(game->players[p].name, game->players[q].name) == 0) {
+        fprintf(stderr, "error: duplicate player name '%s'\n",
+                game->players[p].name);
+        result = 1;
+      }
+    }
+  }
+  return result;
+}
+
+/**
  * Validates that all player names are non-empty
  *
  * @param game  The game state to validate
@@ -1018,6 +1038,7 @@ int validate_game_state(const struct AppState *app) {
   int result = 0;
   result |= validate_fields(&app->parsing);
   result |= validate_player_names(&app->game);
+  result |= validate_unique_player_names(&app->game);
   result |= validate_entry_counts(&app->parsing);
   result |= validate_section_keys(&app->parsing);
   result |= validate_known_structure(&app->parsing);
