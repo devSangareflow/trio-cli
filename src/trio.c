@@ -12,6 +12,28 @@
 // Types
 // -----
 
+// The mandatory fields of a game state
+enum Field {
+  // The players section
+  FIELD_PLAYERS,
+  // The current key
+  FIELD_CURRENT,
+  // The turn section
+  FIELD_TURN,
+  // The board_state key
+  FIELD_BOARD_STATE,
+  // The known section
+  FIELD_KNOWN,
+  // The trios section
+  FIELD_TRIOS,
+  // The board key
+  FIELD_BOARD,
+  // The hands section
+  FIELD_HANDS,
+  // The number of fields (used for array sizing)
+  FIELD_COUNT
+};
+
 // The current section being parsed
 enum Section {
   // No section, or an unrecognized section
@@ -72,6 +94,8 @@ struct GameState {
   struct BoardState board;
   // The current turn state
   struct TurnState turn;
+  // How many times each mandatory field was seen during parsing
+  int seen_fields[FIELD_COUNT];
 };
 
 // Parsing
@@ -110,6 +134,7 @@ void parse_current_line(struct GameState *state, const char *line) {
  * @param line   The line to parse (e.g. "  - a lowest\n")
  */
 void parse_turn_line(struct GameState *state, char *line) {
+  if (state->turn.num_actions >= 2) return;
   char *action = line + 4;
   int len = strlen(action);
   if (len > 0 && action[len - 1] == '\n') action[len - 1] = '\0';
@@ -130,7 +155,7 @@ void parse_trios_line(struct GameState *state, const char *line, int n) {
   state->players[n].num_trios = 0;
   const char *p = line + 5;
   int value;
-  while (sscanf(p, "%d", &value) == 1) {
+  while (sscanf(p, "%d", &value) == 1 && state->players[n].num_trios < 3) {
     state->players[n].trios[state->players[n].num_trios++] = value;
     while (*p == ' ') p++;
     while (*p >= '0' && *p <= '9') p++;
@@ -253,17 +278,31 @@ void read_game_state(struct GameState *state) {
     state->players[p].known_lowest = 0;
     state->players[p].known_highest = 0;
   }
+  for (int f = 0; f < FIELD_COUNT; f++) {
+    state->seen_fields[f] = 0;
+  }
   while (fgets(line, sizeof(line), stdin)) {
     if (line[0] == ' ') {
       parse_section_line(state, section, line, &n);
     } else if (strncmp(line, "current: ", 9) == 0) {
       parse_current_line(state, line);
+      state->seen_fields[FIELD_CURRENT]++;
     } else if (strncmp(line, "board_state: ", 13) == 0) {
       parse_board_state_line(state, line);
+      state->seen_fields[FIELD_BOARD_STATE]++;
     } else if (strncmp(line, "board: ", 7) == 0) {
       parse_board_line(state, line);
+      state->seen_fields[FIELD_BOARD]++;
     } else {
       section = detect_section(line);
+      switch (section) {
+        case SECTION_PLAYERS: state->seen_fields[FIELD_PLAYERS]++; break;
+        case SECTION_TURN:    state->seen_fields[FIELD_TURN]++;    break;
+        case SECTION_KNOWN:   state->seen_fields[FIELD_KNOWN]++;   break;
+        case SECTION_TRIOS:   state->seen_fields[FIELD_TRIOS]++;   break;
+        case SECTION_HANDS:   state->seen_fields[FIELD_HANDS]++;   break;
+        default: break;
+      }
       n = 0;
     }
   }
@@ -434,6 +473,25 @@ void print_known(const struct PlayerState *player) {
  */
 int validate_game_state(const struct GameState *state) {
   int result = 0;
+  static const char *field_names[] = {
+    "players", "current", "turn", "board_state",
+    "known", "trios", "board", "hands"
+  };
+  static const char *field_types[] = {
+    "section", "key", "section", "key",
+    "section", "section", "key", "section"
+  };
+  for (int f = 0; f < FIELD_COUNT; f++) {
+    if (state->seen_fields[f] == 0) {
+      fprintf(stderr, "error: missing %s '%s'\n",
+              field_types[f], field_names[f]);
+      result = 1;
+    } else if (state->seen_fields[f] > 1) {
+      fprintf(stderr, "error: duplicate %s '%s'\n",
+              field_types[f], field_names[f]);
+      result = 1;
+    }
+  }
   if (state->current < 0 || state->current > 2) {
     fprintf(stderr, "error: invalid current player key '%c'\n",
             'a' + state->current);

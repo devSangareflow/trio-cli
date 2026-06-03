@@ -7,6 +7,9 @@ setup() {
   EXAMPLES=$BATS_TEST_DIRNAME/../examples
 }
 
+# Valid
+# -----
+
 @test "trio validate < examples/game01.trio prints valid" {
   run $TRIO validate < $EXAMPLES/game01.trio
   assert_success
@@ -18,6 +21,110 @@ setup() {
   assert_success
   assert_output 'valid'
 }
+
+# Missing section
+# ---------------
+
+@test "trio validate detects missing players section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/missing_players.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing section 'players'"
+}
+
+@test "trio validate detects missing current key" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/missing_current.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing key 'current'"
+}
+
+@test "trio validate detects missing turn section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/missing_turn.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing section 'turn'"
+}
+@test "trio validate detects missing board_state key" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/missing_board_state.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing key 'board_state'"
+}
+
+@test "trio validate detects missing known section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/missing_known.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing section 'known'"
+}
+
+@test "trio validate detects missing trios section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/missing_trios.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing section 'trios'"
+}
+
+@test "trio validate detects missing board key" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/missing_board.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing key 'board'"
+}
+
+@test "trio validate detects missing hands section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/missing_hands.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing section 'hands'"
+}
+
+# Duplicate section
+# -----------------
+
+@test "trio validate detects duplicate players section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/duplicate_players.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate section 'players'"
+}
+
+@test "trio validate detects duplicate current key" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/duplicate_current.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate key 'current'"
+}
+
+@test "trio validate detects duplicate turn section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/duplicate_turn.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate section 'turn'"
+}
+
+@test "trio validate detects duplicate board_state key" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/duplicate_board_state.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate key 'board_state'"
+}
+
+@test "trio validate detects duplicate known section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/duplicate_known.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate section 'known'"
+}
+
+@test "trio validate detects duplicate trios section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/duplicate_trios.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate section 'trios'"
+}
+
+@test "trio validate detects duplicate board key" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/duplicate_board.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate key 'board'"
+}
+
+@test "trio validate detects duplicate hands section" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/duplicate_hands.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate section 'hands'"
+}
+
+# Wrong values
+# ------------
 
 @test "trio validate detects invalid current player key" {
   run --separate-stderr $TRIO validate < $EXAMPLES/current_invalid_key.invalid
