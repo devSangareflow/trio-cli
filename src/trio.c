@@ -21,7 +21,9 @@ enum Section {
   // The trios section
   SECTION_TRIOS,
   // The turn section
-  SECTION_TURN
+  SECTION_TURN,
+  // The hands section
+  SECTION_HANDS
 };
 
 // A game state
@@ -42,6 +44,10 @@ struct GameState {
   int board[9];
   // The state of each board position ('?', '_', or 'K')
   char board_state[9];
+  // The number of cards in each player's hand
+  int hand_sizes[3];
+  // The cards in each player's hand
+  int hands[3][9];
 };
 
 // Parsing
@@ -137,6 +143,23 @@ void parse_board_state_line(struct GameState *state, const char *line) {
 }
 
 /**
+ * Parses a hand line and stores the card values in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse (e.g. "  a: 1 1 2 4 6 7 9 11 12\n")
+ * @param n      The index of the player
+ */
+void parse_hand_line(struct GameState *state, const char *line, int n) {
+  state->hand_sizes[n] = 0;
+  const char *p = line + 5;
+  int value, consumed;
+  while (sscanf(p, " %d%n", &value, &consumed) == 1) {
+    state->hands[n][state->hand_sizes[n]++] = value;
+    p += consumed;
+  }
+}
+
+/**
  * Detects the section header in a line
  *
  * @param line  The line to check
@@ -146,6 +169,7 @@ enum Section detect_section(const char *line) {
   if (strncmp(line, "players:", 8) == 0) return SECTION_PLAYERS;
   if (strncmp(line, "trios:", 6) == 0)   return SECTION_TRIOS;
   if (strncmp(line, "turn:", 5) == 0)    return SECTION_TURN;
+  if (strncmp(line, "hands:", 6) == 0)   return SECTION_HANDS;
   return SECTION_NONE;
 }
 
@@ -163,6 +187,7 @@ void parse_section_line(struct GameState *state, enum Section section,
     case SECTION_PLAYERS: parse_player_line(state, line, (*n)++); break;
     case SECTION_TRIOS:   parse_trios_line(state, line, (*n)++);  break;
     case SECTION_TURN:    parse_turn_line(state, line);           break;
+    case SECTION_HANDS:   parse_hand_line(state, line, (*n)++);   break;
     default:                                                      break;
   }
 }
@@ -179,6 +204,7 @@ void read_game_state(struct GameState *state) {
   state->current = 0;
   state->num_turn = 0;
   for (int i = 0; i < 3; i++) state->num_trios[i] = 0;
+  for (int i = 0; i < 3; i++) state->hand_sizes[i] = 0;
   while (fgets(line, sizeof(line), stdin)) {
     if (line[0] == ' ') {
       parse_section_line(state, section, line, &n);
@@ -295,6 +321,20 @@ void print_board(const struct GameState *state) {
   printf("\n");
 }
 
+/**
+ * Prints the hand of a single player
+ *
+ * @param state  The game state to print from
+ * @param n      The index of the player
+ */
+void print_hand(const struct GameState *state, int n) {
+  for (int i = 0; i < state->hand_sizes[n]; i++) {
+    if (i > 0) printf(" ");
+    printf("%d", state->hands[n][i]);
+  }
+  printf("\n");
+}
+
 // Help
 // ----
 
@@ -314,12 +354,24 @@ void print_help(void) {
   printf("  trios    print the collected trios\n");
   printf("  score    print the scores\n");
   printf("  winner   print the winner\n");
-  printf("  turn     print the current turn actions\n");
-  printf("  help     print this help\n");
+  printf("  turn        print the current turn actions\n");
+  printf("  hand <a|b|c> print the hand of a player\n");
+  printf("  help        print this help\n");
 }
 
 // Subcommands
 // -----------
+
+/**
+ * Runs the hand subcommand
+ *
+ * @param argv  The arguments (argv[2] is the player key)
+ */
+void run_hand(char *argv[]) {
+  struct GameState state;
+  read_game_state(&state);
+  print_hand(&state, argv[2][0] - 'a');
+}
 
 /**
  * Runs the winner subcommand
@@ -411,6 +463,8 @@ int main(int argc, char *argv[]) {
     run_score();
   else if (argc > 1 && strcmp(argv[1], "winner") == 0)
     run_winner();
+  else if (argc > 2 && strcmp(argv[1], "hand") == 0)
+    run_hand(argv);
   else
     print_help();
   return 0;
