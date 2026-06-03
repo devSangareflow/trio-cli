@@ -110,6 +110,15 @@ struct ParsingState {
   int num_board_values;
   // Number of values parsed on the board_state line
   int num_board_state_values;
+  // Expected and actual first wrong key in players section (0 if none)
+  char players_expected_key;
+  char players_wrong_key;
+  // Expected and actual first wrong key in trios section (0 if none)
+  char trios_expected_key;
+  char trios_wrong_key;
+  // Expected and actual first wrong key in hands section (0 if none)
+  char hands_expected_key;
+  char hands_wrong_key;
 };
 
 // The application state (game state + parsing state)
@@ -285,18 +294,36 @@ void parse_section_line(struct AppState *app,
   switch (section) {
     case SECTION_PLAYERS:
       app->parsing.num_players_entries++;
-      if (*n < 3) parse_player_line(&app->game, line, (*n)++);
+      if (*n < 3) {
+        if (line[2] != 'a' + *n && !app->parsing.players_wrong_key) {
+          app->parsing.players_expected_key = 'a' + *n;
+          app->parsing.players_wrong_key = line[2];
+        }
+        parse_player_line(&app->game, line, (*n)++);
+      }
       break;
     case SECTION_TRIOS:
       app->parsing.num_trios_entries++;
-      if (*n < 3) parse_trios_line(&app->game, line, (*n)++);
+      if (*n < 3) {
+        if (line[2] != 'a' + *n && !app->parsing.trios_wrong_key) {
+          app->parsing.trios_expected_key = 'a' + *n;
+          app->parsing.trios_wrong_key = line[2];
+        }
+        parse_trios_line(&app->game, line, (*n)++);
+      }
       break;
     case SECTION_TURN:
       parse_turn_line(&app->game, line);
       break;
     case SECTION_HANDS:
       app->parsing.num_hands_entries++;
-      if (*n < 3) parse_hand_line(&app->game, line, (*n)++);
+      if (*n < 3) {
+        if (line[2] != 'a' + *n && !app->parsing.hands_wrong_key) {
+          app->parsing.hands_expected_key = 'a' + *n;
+          app->parsing.hands_wrong_key = line[2];
+        }
+        parse_hand_line(&app->game, line, (*n)++);
+      }
       break;
     case SECTION_KNOWN:
       parse_known_line(&app->game, line, n);
@@ -336,6 +363,12 @@ void init_parsing_state(struct ParsingState *parsing) {
   parsing->num_hands_entries = 0;
   parsing->num_board_values = 0;
   parsing->num_board_state_values = 0;
+  parsing->players_expected_key = 0;
+  parsing->players_wrong_key = 0;
+  parsing->trios_expected_key = 0;
+  parsing->trios_wrong_key = 0;
+  parsing->hands_expected_key = 0;
+  parsing->hands_wrong_key = 0;
 }
 
 /**
@@ -599,6 +632,35 @@ int validate_player_names(const struct GameState *game) {
 }
 
 /**
+ * Validates that section entries use the correct player keys
+ *
+ * @param parsing  The parsing state to validate
+ * @return         0 if valid, 1 otherwise
+ */
+int validate_section_keys(const struct ParsingState *parsing) {
+  int result = 0;
+  if (parsing->players_wrong_key) {
+    fprintf(stderr,
+            "error: expected key '%c' in players section, got '%c'\n",
+            parsing->players_expected_key, parsing->players_wrong_key);
+    result = 1;
+  }
+  if (parsing->trios_wrong_key) {
+    fprintf(stderr,
+            "error: expected key '%c' in trios section, got '%c'\n",
+            parsing->trios_expected_key, parsing->trios_wrong_key);
+    result = 1;
+  }
+  if (parsing->hands_wrong_key) {
+    fprintf(stderr,
+            "error: expected key '%c' in hands section, got '%c'\n",
+            parsing->hands_expected_key, parsing->hands_wrong_key);
+    result = 1;
+  }
+  return result;
+}
+
+/**
  * Validates that all sections have the correct number of entries
  *
  * @param parsing  The parsing state to validate
@@ -655,6 +717,7 @@ int validate_game_state(const struct AppState *app) {
   result |= validate_fields(&app->parsing);
   result |= validate_player_names(&app->game);
   result |= validate_entry_counts(&app->parsing);
+  result |= validate_section_keys(&app->parsing);
   result |= validate_current(&app->game);
   return result;
 }

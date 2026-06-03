@@ -208,6 +208,63 @@ setup() {
   assert_stderr --partial "error: player 'c' has an empty name"
 }
 
+# Wrong player keys
+# -----------------
+
+@test "trio validate detects wrong key 'a' in players section" {
+  run --separate-stderr $TRIO validate < $INVALID/players_wrong_a_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: expected key 'a' in players section, got 'd'"
+}
+
+@test "trio validate detects wrong key 'b' in players section" {
+  run --separate-stderr $TRIO validate < $INVALID/players_wrong_b_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: expected key 'b' in players section, got 'd'"
+}
+
+@test "trio validate detects wrong key 'c' in players section" {
+  run --separate-stderr $TRIO validate < $INVALID/players_wrong_c_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: expected key 'c' in players section, got 'd'"
+}
+
+@test "trio validate detects wrong key 'a' in trios section" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_wrong_a_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: expected key 'a' in trios section, got 'd'"
+}
+
+@test "trio validate detects wrong key 'b' in trios section" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_wrong_b_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: expected key 'b' in trios section, got 'd'"
+}
+
+@test "trio validate detects wrong key 'c' in trios section" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_wrong_c_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: expected key 'c' in trios section, got 'd'"
+}
+
+@test "trio validate detects wrong key 'a' in hands section" {
+  run --separate-stderr $TRIO validate < $INVALID/hands_wrong_a_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: expected key 'a' in hands section, got 'd'"
+}
+
+@test "trio validate detects wrong key 'b' in hands section" {
+  run --separate-stderr $TRIO validate < $INVALID/hands_wrong_b_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: expected key 'b' in hands section, got 'd'"
+}
+
+@test "trio validate detects wrong key 'c' in hands section" {
+  run --separate-stderr $TRIO validate < $INVALID/hands_wrong_c_key.invalid
+  assert_failure 1
+  assert_stderr --partial "error: expected key 'c' in hands section, got 'd'"
+}
+
 # Wrong values
 # ------------
 
