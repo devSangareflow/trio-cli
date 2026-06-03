@@ -783,6 +783,36 @@ int validate_value_types(const struct GameState *game) {
 }
 
 /**
+ * Returns the card value revealed by a turn action
+ *
+ * @param game        The game state
+ * @param actions     The array of turn actions
+ * @param action_idx  The index of the action to evaluate
+ * @return            The card value revealed by the action
+ */
+int get_action_value(const struct GameState *game,
+                     const char actions[][MAX_LINE], int action_idx) {
+  const char *action = actions[action_idx];
+  if (strncmp(action, "board ", 6) == 0) {
+    return game->board.cards[action[6] - '1'];
+  }
+  int p = action[0] - 'a';
+  int is_lowest = strcmp(action + 2, "lowest") == 0;
+  int count = 0;
+  for (int i = 0; i < action_idx; i++) {
+    if (actions[i][0] == action[0] &&
+        strcmp(actions[i] + 2, action + 2) == 0)
+      count++;
+  }
+  int sz = game->players[p].hand_size;
+  if (is_lowest) {
+    return count < sz ? game->players[p].hand[count] : 0;
+  } else {
+    return count < sz ? game->players[p].hand[sz - 1 - count] : 0;
+  }
+}
+
+/**
  * Returns 1 if the turn action string is valid, 0 otherwise
  *
  * @param action  The action string to check
@@ -795,6 +825,25 @@ int is_valid_turn_action(const char *action) {
   if (strncmp(action, "board ", 6) == 0) {
     int pos = action[6] - '0';
     return action[7] == '\0' && pos >= 1 && pos <= 9;
+  }
+  return 0;
+}
+
+/**
+ * Validates that 2 turn actions reveal cards of the same value
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_turn_values(const struct GameState *game) {
+  if (game->turn.num_actions < 2) return 0;
+  int v0 = get_action_value(game, game->turn.actions, 0);
+  int v1 = get_action_value(game, game->turn.actions, 1);
+  if (v0 != v1) {
+    fprintf(stderr,
+            "error: turn actions reveal different values (%d and %d)\n",
+            v0, v1);
+    return 1;
   }
   return 0;
 }
@@ -1071,6 +1120,7 @@ int validate_game_state(const struct AppState *app) {
   result |= validate_known_structure(&app->parsing);
   result |= validate_value_types(&app->game);
   result |= validate_turn_actions(&app->game);
+  result |= validate_turn_values(&app->game);
   result |= validate_current(&app->game);
   result |= validate_card_counts(&app->game);
   result |= validate_taken_board_positions(&app->game);

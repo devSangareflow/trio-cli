@@ -346,6 +346,15 @@ setup() {
   assert_stderr --partial "error: duplicate 'lowest' for player 'a' in known section"
 }
 
+# Mismatched turn action values
+# ------------------------------
+
+@test "trio validate detects mismatched turn action values" {
+  run --separate-stderr $TRIO validate < $INVALID/turn_values_mismatch.invalid
+  assert_failure 1
+  assert_stderr --partial "error: turn actions reveal different values (3 and 4)"
+}
+
 # Taken board position not in trios
 # ----------------------------------
 
