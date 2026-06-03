@@ -100,11 +100,15 @@ struct GameState {
 struct ParsingState {
   // How many times each mandatory field was seen during parsing
   int seen_fields[FIELD_COUNT];
-  // Number of entries parsed in each section
+  // Number of entries parsed in the players section
   int num_players_entries;
+  // Number of entries parsed in the trios section
   int num_trios_entries;
+  // Number of entries parsed in the hands section
   int num_hands_entries;
+  // Number of values parsed on the board line
   int num_board_values;
+  // Number of values parsed on the board_state line
   int num_board_state_values;
 };
 
@@ -375,7 +379,7 @@ void process_line(struct AppState *app, enum Section *section,
 }
 
 /**
- * Reads the game state from stdin
+ * Reads the app state from stdin
  *
  * @param app  The app state to populate
  */
@@ -641,7 +645,7 @@ int validate_current(const struct GameState *game) {
 }
 
 /**
- * Validates the game state and prints errors on stderr
+ * Validates the app state and prints errors on stderr
  *
  * @param app  The app state to validate
  * @return     0 if valid, 1 otherwise
