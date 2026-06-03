@@ -548,28 +548,47 @@ void run_trios(void) {
  * @param argv  The arguments
  */
 int main(int argc, char *argv[]) {
-  if (argc > 1 && strcmp(argv[1], "players") == 0)
+  if (argc == 1 || strcmp(argv[1], "help") == 0) {
+    if (argc > 2) {
+      fprintf(stderr, "error: too many arguments\n");
+      return 1;
+    }
+    print_help();
+  } else if (strcmp(argv[1], "hand") == 0) {
+    if (argc < 3) {
+      fprintf(stderr, "error: missing player key\n");
+      return 1;
+    } else if (argc > 3) {
+      fprintf(stderr, "error: too many arguments\n");
+      return 1;
+    } else if (argv[2][0] < 'a' || argv[2][0] > 'c' || argv[2][1] != '\0') {
+      fprintf(stderr, "error: invalid player key '%s'\n", argv[2]);
+      return 1;
+    } else {
+      run_hand(argv);
+    }
+  } else if (argc > 2) {
+    fprintf(stderr, "error: too many arguments\n");
+    return 1;
+  } else if (strcmp(argv[1], "players") == 0) {
     run_players();
-  else if (argc > 1 && strcmp(argv[1], "current") == 0)
+  } else if (strcmp(argv[1], "current") == 0) {
     run_current();
-  else if (argc > 1 && strcmp(argv[1], "trios") == 0)
+  } else if (strcmp(argv[1], "trios") == 0) {
     run_trios();
-  else if (argc > 1 && strcmp(argv[1], "turn") == 0)
+  } else if (strcmp(argv[1], "turn") == 0) {
     run_turn();
-  else if (argc > 1 && strcmp(argv[1], "board") == 0)
+  } else if (strcmp(argv[1], "board") == 0) {
     run_board();
-  else if (argc > 1 && strcmp(argv[1], "score") == 0)
+  } else if (strcmp(argv[1], "score") == 0) {
     run_score();
-  else if (argc > 1 && strcmp(argv[1], "winner") == 0)
+  } else if (strcmp(argv[1], "winner") == 0) {
     run_winner();
-  else if (argc > 2 && strcmp(argv[1], "hand") == 0)
-    run_hand(argv);
-  else if (argc > 1 && strcmp(argv[1], "known") == 0)
+  } else if (strcmp(argv[1], "known") == 0) {
     run_known();
-  else if (argc > 1 && strcmp(argv[1], "help") != 0) {
+  } else {
     fprintf(stderr, "error: unknown subcommand '%s'\n", argv[1]);
     return 1;
-  } else
-    print_help();
+  }
   return 0;
 }
