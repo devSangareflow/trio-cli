@@ -715,6 +715,25 @@ int validate_known_values(const struct GameState *game) {
 }
 
 /**
+ * Validates that all hand card values are between 1 and 12
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_hand_values(const struct GameState *game) {
+  for (int p = 0; p < 3; p++) {
+    for (int c = 0; c < game->players[p].hand_size; c++) {
+      int v = game->players[p].hand[c];
+      if (v < 1 || v > 12) {
+        fprintf(stderr, "error: invalid hand value %d\n", v);
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
+/**
  * Validates the value types of all fields
  *
  * @param game  The game state to validate
@@ -725,6 +744,7 @@ int validate_value_types(const struct GameState *game) {
   result |= validate_board_state_values(game);
   result |= validate_board_values(game);
   result |= validate_trios_values(game);
+  result |= validate_hand_values(game);
   result |= validate_known_values(game);
   return result;
 }

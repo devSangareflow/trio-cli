@@ -292,6 +292,12 @@ setup() {
   assert_stderr --partial "error: invalid known lowest value 3"
 }
 
+@test "trio validate detects invalid hand value" {
+  run --separate-stderr $TRIO validate < $INVALID/hand_invalid_value.invalid
+  assert_failure 1
+  assert_stderr --partial "error: invalid hand value 13"
+}
+
 @test "trio validate detects invalid known highest value" {
   run --separate-stderr $TRIO validate < $INVALID/known_highest_invalid.invalid
   assert_failure 1
