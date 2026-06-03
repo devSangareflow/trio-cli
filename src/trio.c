@@ -942,6 +942,40 @@ int validate_current(const struct GameState *game) {
 }
 
 /**
+ * Validates that each card value 1-12 appears exactly 3 times across
+ * hands, active board positions, and completed trios
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_card_counts(const struct GameState *game) {
+  int result = 0;
+  for (int v = 1; v <= 12; v++) {
+    int count = 0;
+    for (int p = 0; p < 3; p++) {
+      for (int c = 0; c < game->players[p].hand_size; c++) {
+        if (game->players[p].hand[c] == v) count++;
+      }
+    }
+    for (int c = 0; c < 9; c++) {
+      if (game->board.state[c] != '_' && game->board.cards[c] == v)
+        count++;
+    }
+    for (int p = 0; p < 3; p++) {
+      for (int t = 0; t < game->players[p].num_trios; t++) {
+        if (game->players[p].trios[t] == v) count += 3;
+      }
+    }
+    if (count != 3) {
+      fprintf(stderr,
+              "error: value %d appears %d times (expected 3)\n", v, count);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
  * Validates the app state and prints errors on stderr
  *
  * @param app  The app state to validate
@@ -957,6 +991,7 @@ int validate_game_state(const struct AppState *app) {
   result |= validate_value_types(&app->game);
   result |= validate_turn_actions(&app->game);
   result |= validate_current(&app->game);
+  result |= validate_card_counts(&app->game);
   return result;
 }
 

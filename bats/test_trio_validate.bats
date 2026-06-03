@@ -346,6 +346,18 @@ setup() {
   assert_stderr --partial "error: duplicate 'lowest' for player 'a' in known section"
 }
 
+# Wrong card counts
+# -----------------
+
+@test "trio validate detects wrong card count" {
+  run --separate-stderr $TRIO validate < $INVALID/card_count_wrong.invalid
+  assert_failure 1
+  assert_stderr --partial "error: value 1 appears 4 times (expected 3)"
+}
+
+# Wrong values
+# ------------
+
 @test "trio validate detects invalid current player key" {
   run --separate-stderr $TRIO validate < $INVALID/current_invalid_key.invalid
   assert_failure 1
