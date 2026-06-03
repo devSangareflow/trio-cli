@@ -303,6 +303,78 @@ void parse_section_line(struct AppState *app,
 }
 
 /**
+ * Initializes the game state to default values
+ *
+ * @param game  The game state to initialize
+ */
+void init_game_state(struct GameState *game) {
+  game->current = 0;
+  game->turn.num_actions = 0;
+  for (int p = 0; p < 3; p++) {
+    game->players[p].num_trios = 0;
+    game->players[p].hand_size = 0;
+    game->players[p].known_lowest = 0;
+    game->players[p].known_highest = 0;
+  }
+}
+
+/**
+ * Initializes the parsing state to default values
+ *
+ * @param parsing  The parsing state to initialize
+ */
+void init_parsing_state(struct ParsingState *parsing) {
+  for (int f = 0; f < FIELD_COUNT; f++) {
+    parsing->seen_fields[f] = 0;
+  }
+  parsing->num_players_entries = 0;
+  parsing->num_trios_entries = 0;
+  parsing->num_hands_entries = 0;
+  parsing->num_board_values = 0;
+  parsing->num_board_state_values = 0;
+}
+
+/**
+ * Processes a single line from stdin
+ *
+ * @param app      The app state to update
+ * @param section  The current section (updated when a header is detected)
+ * @param line     The line to process
+ * @param n        The player index counter
+ */
+void process_line(struct AppState *app, enum Section *section,
+                  char *line, int *n) {
+  if (line[0] == ' ') {
+    parse_section_line(app, *section, line, n);
+  } else if (strncmp(line, "current: ", 9) == 0) {
+    parse_current_line(&app->game, line);
+    app->parsing.seen_fields[FIELD_CURRENT]++;
+  } else if (strncmp(line, "board_state: ", 13) == 0) {
+    parse_board_state_line(app, line);
+    app->parsing.seen_fields[FIELD_BOARD_STATE]++;
+  } else if (strncmp(line, "board: ", 7) == 0) {
+    parse_board_line(app, line);
+    app->parsing.seen_fields[FIELD_BOARD]++;
+  } else {
+    *section = detect_section(line);
+    switch (*section) {
+      case SECTION_PLAYERS:
+        app->parsing.seen_fields[FIELD_PLAYERS]++; break;
+      case SECTION_TURN:
+        app->parsing.seen_fields[FIELD_TURN]++;    break;
+      case SECTION_KNOWN:
+        app->parsing.seen_fields[FIELD_KNOWN]++;   break;
+      case SECTION_TRIOS:
+        app->parsing.seen_fields[FIELD_TRIOS]++;   break;
+      case SECTION_HANDS:
+        app->parsing.seen_fields[FIELD_HANDS]++;   break;
+      default: break;
+    }
+    *n = 0;
+  }
+}
+
+/**
  * Reads the game state from stdin
  *
  * @param app  The app state to populate
@@ -311,51 +383,10 @@ void read_game_state(struct AppState *app) {
   char line[MAX_LINE];
   enum Section section = SECTION_NONE;
   int n = 0;
-  app->game.current = 0;
-  app->game.turn.num_actions = 0;
-  for (int p = 0; p < 3; p++) {
-    app->game.players[p].num_trios = 0;
-    app->game.players[p].hand_size = 0;
-    app->game.players[p].known_lowest = 0;
-    app->game.players[p].known_highest = 0;
-  }
-  for (int f = 0; f < FIELD_COUNT; f++) {
-    app->parsing.seen_fields[f] = 0;
-  }
-  app->parsing.num_players_entries = 0;
-  app->parsing.num_trios_entries = 0;
-  app->parsing.num_hands_entries = 0;
-  app->parsing.num_board_values = 0;
-  app->parsing.num_board_state_values = 0;
+  init_game_state(&app->game);
+  init_parsing_state(&app->parsing);
   while (fgets(line, sizeof(line), stdin)) {
-    if (line[0] == ' ') {
-      parse_section_line(app, section, line, &n);
-    } else if (strncmp(line, "current: ", 9) == 0) {
-      parse_current_line(&app->game, line);
-      app->parsing.seen_fields[FIELD_CURRENT]++;
-    } else if (strncmp(line, "board_state: ", 13) == 0) {
-      parse_board_state_line(app, line);
-      app->parsing.seen_fields[FIELD_BOARD_STATE]++;
-    } else if (strncmp(line, "board: ", 7) == 0) {
-      parse_board_line(app, line);
-      app->parsing.seen_fields[FIELD_BOARD]++;
-    } else {
-      section = detect_section(line);
-      switch (section) {
-        case SECTION_PLAYERS:
-          app->parsing.seen_fields[FIELD_PLAYERS]++; break;
-        case SECTION_TURN:
-          app->parsing.seen_fields[FIELD_TURN]++;    break;
-        case SECTION_KNOWN:
-          app->parsing.seen_fields[FIELD_KNOWN]++;   break;
-        case SECTION_TRIOS:
-          app->parsing.seen_fields[FIELD_TRIOS]++;   break;
-        case SECTION_HANDS:
-          app->parsing.seen_fields[FIELD_HANDS]++;   break;
-        default: break;
-      }
-      n = 0;
-    }
+    process_line(app, &section, line, &n);
   }
 }
 
