@@ -23,7 +23,9 @@ enum Section {
   // The turn section
   SECTION_TURN,
   // The hands section
-  SECTION_HANDS
+  SECTION_HANDS,
+  // The known section
+  SECTION_KNOWN
 };
 
 // The state of a single player
@@ -38,6 +40,10 @@ struct PlayerState {
   int hand_size;
   // The cards in hand
   int hand[9];
+  // The number of known lowest cards
+  int known_lowest;
+  // The number of known highest cards
+  int known_highest;
 };
 
 // The state of the board
@@ -179,6 +185,23 @@ void parse_hand_line(struct GameState *state, const char *line, int n) {
 }
 
 /**
+ * Parses a known section line and stores the known counts in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse
+ * @param n      The current player index (updated when a player key is found)
+ */
+void parse_known_line(struct GameState *state, const char *line, int *n) {
+  if (line[2] >= 'a' && line[2] <= 'c' && line[3] == ':') {
+    *n = line[2] - 'a';
+  } else if (strncmp(line + 4, "lowest: ", 8) == 0) {
+    state->players[*n].known_lowest = line[12] - '0';
+  } else if (strncmp(line + 4, "highest: ", 9) == 0) {
+    state->players[*n].known_highest = line[13] - '0';
+  }
+}
+
+/**
  * Detects the section header in a line
  *
  * @param line  The line to check
@@ -189,6 +212,7 @@ enum Section detect_section(const char *line) {
   if (strncmp(line, "trios:", 6) == 0)   return SECTION_TRIOS;
   if (strncmp(line, "turn:", 5) == 0)    return SECTION_TURN;
   if (strncmp(line, "hands:", 6) == 0)   return SECTION_HANDS;
+  if (strncmp(line, "known:", 6) == 0)   return SECTION_KNOWN;
   return SECTION_NONE;
 }
 
@@ -207,6 +231,7 @@ void parse_section_line(struct GameState *state, enum Section section,
     case SECTION_TRIOS:   parse_trios_line(state, line, (*n)++);  break;
     case SECTION_TURN:    parse_turn_line(state, line);           break;
     case SECTION_HANDS:   parse_hand_line(state, line, (*n)++);   break;
+    case SECTION_KNOWN:   parse_known_line(state, line, n);       break;
     default:                                                      break;
   }
 }
@@ -225,6 +250,8 @@ void read_game_state(struct GameState *state) {
   for (int p = 0; p < 3; p++) {
     state->players[p].num_trios = 0;
     state->players[p].hand_size = 0;
+    state->players[p].known_lowest = 0;
+    state->players[p].known_highest = 0;
   }
   while (fgets(line, sizeof(line), stdin)) {
     if (line[0] == ' ') {
@@ -352,6 +379,50 @@ void print_hand(const struct PlayerState *player) {
   printf("\n");
 }
 
+/**
+ * Prints the known lowest or highest cards of a player
+ *
+ * @param player  The player state to print from
+ * @param label   "lowest" or "highest"
+ * @param count   The number of known cards
+ * @param start   The starting index in the hand
+ */
+void print_known_cards(const struct PlayerState *player, const char *label,
+                       int count, int start) {
+  if (count == 1) {
+    printf("%s card is %d", label, player->hand[start]);
+  } else {
+    printf("%s cards are", label);
+    for (int c = 0; c < count; c++)
+      printf(" %d", player->hand[start + c]);
+  }
+}
+
+/**
+ * Prints the publicly known cards of a single player
+ *
+ * @param player  The player state to print from
+ */
+void print_known(const struct PlayerState *player) {
+  int lo = player->known_lowest;
+  int hi = player->known_highest;
+  printf("%s: ", player->name);
+  if (lo == 0 && hi == 0) {
+    printf("no known card\n");
+  } else if (lo > 0 && hi == 0) {
+    print_known_cards(player, "lowest", lo, 0);
+    printf("\n");
+  } else if (lo == 0 && hi > 0) {
+    print_known_cards(player, "highest", hi, player->hand_size - hi);
+    printf("\n");
+  } else {
+    print_known_cards(player, "lowest", lo, 0);
+    printf(", ");
+    print_known_cards(player, "highest", hi, player->hand_size - hi);
+    printf("\n");
+  }
+}
+
 // Help
 // ----
 
@@ -372,12 +443,23 @@ void print_help(void) {
   printf("  score        print the scores\n");
   printf("  winner       print the winner\n");
   printf("  turn         print the current turn actions\n");
+  printf("  known        print the known cards per player\n");
   printf("  hand <a|b|c> print the hand of a player\n");
   printf("  help         print this help\n");
 }
 
 // Subcommands
 // -----------
+
+/**
+ * Runs the known subcommand
+ */
+void run_known(void) {
+  struct GameState state;
+  read_game_state(&state);
+  for (int p = 0; p < 3; p++)
+    print_known(&state.players[p]);
+}
 
 /**
  * Runs the hand subcommand
@@ -482,6 +564,8 @@ int main(int argc, char *argv[]) {
     run_winner();
   else if (argc > 2 && strcmp(argv[1], "hand") == 0)
     run_hand(argv);
+  else if (argc > 1 && strcmp(argv[1], "known") == 0)
+    run_known();
   else
     print_help();
   return 0;

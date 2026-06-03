@@ -129,3 +129,17 @@ setup() {
   run $TRIO hand c < $EXAMPLES/game02.trio
   assert_output '3 4 6 7 7 9 9 10'
 }
+
+@test "trio known < examples/game01.trio prints the known cards" {
+  run $TRIO known < $EXAMPLES/game01.trio
+  assert_line --index 0 'Alice: no known card'
+  assert_line --index 1 'Bob: no known card'
+  assert_line --index 2 'Charlie: no known card'
+}
+
+@test "trio known < examples/game02.trio prints the known cards" {
+  run $TRIO known < $EXAMPLES/game02.trio
+  assert_line --index 0 'Alice: lowest card is 3, highest card is 11'
+  assert_line --index 1 'Bob: lowest cards are 4 6, highest card is 11'
+  assert_line --index 2 'Charlie: no known card'
+}
