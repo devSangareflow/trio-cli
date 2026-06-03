@@ -673,6 +673,27 @@ int validate_board_values(const struct GameState *game) {
 }
 
 /**
+ * Validates that each player's trios list is sorted in ascending order
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_trios_sorted(const struct GameState *game) {
+  int result = 0;
+  for (int p = 0; p < 3; p++) {
+    for (int t = 1; t < game->players[p].num_trios; t++) {
+      if (game->players[p].trios[t] < game->players[p].trios[t - 1]) {
+        fprintf(stderr, "error: trios of player '%c' are not sorted\n",
+                'a' + p);
+        result = 1;
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+/**
  * Validates that all trios values are between 1 and 12
  *
  * @param game  The game state to validate
@@ -727,6 +748,26 @@ int validate_known_values(const struct GameState *game) {
 }
 
 /**
+ * Validates that each player's hand is sorted in ascending order
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_hand_sorted(const struct GameState *game) {
+  int result = 0;
+  for (int p = 0; p < 3; p++) {
+    for (int c = 1; c < game->players[p].hand_size; c++) {
+      if (game->players[p].hand[c] < game->players[p].hand[c - 1]) {
+        fprintf(stderr, "error: hand of player '%c' is not sorted\n", 'a' + p);
+        result = 1;
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+/**
  * Validates that all hand card values are between 1 and 12
  *
  * @param game  The game state to validate
@@ -756,9 +797,41 @@ int validate_value_types(const struct GameState *game) {
   result |= validate_board_state_values(game);
   result |= validate_board_values(game);
   result |= validate_trios_values(game);
+  result |= validate_trios_sorted(game);
   result |= validate_hand_values(game);
+  result |= validate_hand_sorted(game);
   result |= validate_known_values(game);
   return result;
+}
+
+/**
+ * Returns the card value revealed by a turn action
+ *
+ * @param game        The game state
+ * @param actions     The array of turn actions
+ * @param action_idx  The index of the action to evaluate
+ * @return            The card value revealed by the action
+ */
+int get_action_value(const struct GameState *game,
+                     const char actions[][MAX_LINE], int action_idx) {
+  const char *action = actions[action_idx];
+  if (strncmp(action, "board ", 6) == 0) {
+    return game->board.cards[action[6] - '1'];
+  }
+  int p = action[0] - 'a';
+  int is_lowest = strcmp(action + 2, "lowest") == 0;
+  int count = 0;
+  for (int i = 0; i < action_idx; i++) {
+    if (actions[i][0] == action[0] &&
+        strcmp(actions[i] + 2, action + 2) == 0)
+      count++;
+  }
+  int sz = game->players[p].hand_size;
+  if (is_lowest) {
+    return count < sz ? game->players[p].hand[count] : 0;
+  } else {
+    return count < sz ? game->players[p].hand[sz - 1 - count] : 0;
+  }
 }
 
 /**
@@ -774,6 +847,25 @@ int is_valid_turn_action(const char *action) {
   if (strncmp(action, "board ", 6) == 0) {
     int pos = action[6] - '0';
     return action[7] == '\0' && pos >= 1 && pos <= 9;
+  }
+  return 0;
+}
+
+/**
+ * Validates that 2 turn actions reveal cards of the same value
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_turn_values(const struct GameState *game) {
+  if (game->turn.num_actions < 2) return 0;
+  int v0 = get_action_value(game, game->turn.actions, 0);
+  int v1 = get_action_value(game, game->turn.actions, 1);
+  if (v0 != v1) {
+    fprintf(stderr,
+            "error: turn actions reveal different values (%d and %d)\n",
+            v0, v1);
+    return 1;
   }
   return 0;
 }
@@ -856,6 +948,26 @@ int validate_fields(const struct ParsingState *parsing) {
       fprintf(stderr, "error: duplicate %s '%s'\n",
               field_types[f], field_names[f]);
       result = 1;
+    }
+  }
+  return result;
+}
+
+/**
+ * Validates that all player names are unique
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_unique_player_names(const struct GameState *game) {
+  int result = 0;
+  for (int p = 0; p < 3; p++) {
+    for (int q = p + 1; q < 3; q++) {
+      if (strcmp(game->players[p].name, game->players[q].name) == 0) {
+        fprintf(stderr, "error: duplicate player name '%s'\n",
+                game->players[p].name);
+        result = 1;
+      }
     }
   }
   return result;
@@ -988,6 +1100,33 @@ int validate_card_counts(const struct GameState *game) {
 }
 
 /**
+ * Validates that each taken board position matches a collected trio value
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_taken_board_positions(const struct GameState *game) {
+  int result = 0;
+  for (int c = 0; c < 9; c++) {
+    if (game->board.state[c] != '_') continue;
+    int v = game->board.cards[c];
+    int found = 0;
+    for (int p = 0; p < 3 && !found; p++) {
+      for (int t = 0; t < game->players[p].num_trios && !found; t++) {
+        if (game->players[p].trios[t] == v) found = 1;
+      }
+    }
+    if (!found) {
+      fprintf(stderr,
+              "error: taken board position %d (value %d) is not in any"
+              " player's trios\n", c + 1, v);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
  * Validates the app state and prints errors on stderr
  *
  * @param app  The app state to validate
@@ -997,13 +1136,16 @@ int validate_game_state(const struct AppState *app) {
   int result = 0;
   result |= validate_fields(&app->parsing);
   result |= validate_player_names(&app->game);
+  result |= validate_unique_player_names(&app->game);
   result |= validate_entry_counts(&app->parsing);
   result |= validate_section_keys(&app->parsing);
   result |= validate_known_structure(&app->parsing);
   result |= validate_value_types(&app->game);
   result |= validate_turn_actions(&app->game);
+  result |= validate_turn_values(&app->game);
   result |= validate_current(&app->game);
   result |= validate_card_counts(&app->game);
+  result |= validate_taken_board_positions(&app->game);
   return result;
 }
 

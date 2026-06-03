@@ -346,6 +346,75 @@ setup() {
   assert_stderr --partial "error: duplicate 'lowest' for player 'a' in known section"
 }
 
+# Unsorted trios
+# --------------
+
+@test "trio validate detects unsorted trios for player a" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_a_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: trios of player 'a' are not sorted"
+}
+
+@test "trio validate detects unsorted trios for player b" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_b_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: trios of player 'b' are not sorted"
+}
+
+@test "trio validate detects unsorted trios for player c" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_c_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: trios of player 'c' are not sorted"
+}
+
+# Mismatched turn action values
+# ------------------------------
+
+@test "trio validate detects mismatched turn action values" {
+  run --separate-stderr $TRIO validate < $INVALID/turn_values_mismatch.invalid
+  assert_failure 1
+  assert_stderr --partial "error: turn actions reveal different values (3 and 4)"
+}
+
+# Taken board position not in trios
+# ----------------------------------
+
+@test "trio validate detects taken board position not in trios" {
+  run --separate-stderr $TRIO validate < $INVALID/taken_board_not_in_trios.invalid
+  assert_failure 1
+  assert_stderr --partial "error: taken board position 2 (value 3) is not in any player's trios"
+}
+
+# Duplicate player name
+# ---------------------
+
+@test "trio validate detects duplicate player name" {
+  run --separate-stderr $TRIO validate < $INVALID/duplicate_player_name.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate player name 'Alice'"
+}
+
+# Unsorted hand
+# -------------
+
+@test "trio validate detects unsorted hand for player a" {
+  run --separate-stderr $TRIO validate < $INVALID/hand_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: hand of player 'a' is not sorted"
+}
+
+@test "trio validate detects unsorted hand for player b" {
+  run --separate-stderr $TRIO validate < $INVALID/hand_b_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: hand of player 'b' is not sorted"
+}
+
+@test "trio validate detects unsorted hand for player c" {
+  run --separate-stderr $TRIO validate < $INVALID/hand_c_not_sorted.invalid
+  assert_failure 1
+  assert_stderr --partial "error: hand of player 'c' is not sorted"
+}
+
 # Wrong card counts
 # -----------------
 
