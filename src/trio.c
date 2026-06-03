@@ -140,8 +140,8 @@ void parse_trios_line(struct GameState *state, const char *line, int n) {
 void parse_board_line(struct GameState *state, const char *line) {
   const char *p = line + 7;
   int consumed;
-  for (int i = 0; i < 9; i++) {
-    sscanf(p, " %d%n", &state->board.cards[i], &consumed);
+  for (int c = 0; c < 9; c++) {
+    sscanf(p, " %d%n", &state->board.cards[c], &consumed);
     p += consumed;
   }
 }
@@ -154,9 +154,9 @@ void parse_board_line(struct GameState *state, const char *line) {
  */
 void parse_board_state_line(struct GameState *state, const char *line) {
   const char *p = line + 13;
-  for (int i = 0; i < 9; i++) {
+  for (int c = 0; c < 9; c++) {
     p += strspn(p, " ");
-    state->board.state[i] = *p;
+    state->board.state[c] = *p;
     p++;
   }
 }
@@ -205,9 +205,9 @@ void parse_section_line(struct GameState *state, enum Section section,
   switch (section) {
     case SECTION_PLAYERS: parse_player_line(state, line, (*n)++); break;
     case SECTION_TRIOS:   parse_trios_line(state, line, (*n)++);  break;
-    case SECTION_TURN:    parse_turn_line(state, line);            break;
+    case SECTION_TURN:    parse_turn_line(state, line);           break;
     case SECTION_HANDS:   parse_hand_line(state, line, (*n)++);   break;
-    default:                                                       break;
+    default:                                                      break;
   }
 }
 
@@ -222,9 +222,9 @@ void read_game_state(struct GameState *state) {
   int n = 0;
   state->current = 0;
   state->turn.num_actions = 0;
-  for (int i = 0; i < 3; i++) {
-    state->players[i].num_trios = 0;
-    state->players[i].hand_size = 0;
+  for (int p = 0; p < 3; p++) {
+    state->players[p].num_trios = 0;
+    state->players[p].hand_size = 0;
   }
   while (fgets(line, sizeof(line), stdin)) {
     if (line[0] == ' ') {
@@ -273,8 +273,8 @@ void print_trio(const struct PlayerState *player) {
     printf("%s: none\n", player->name);
   } else {
     printf("%s:", player->name);
-    for (int i = 0; i < player->num_trios; i++)
-      printf(" %d", player->trios[i]);
+    for (int t = 0; t < player->num_trios; t++)
+      printf(" %d", player->trios[t]);
     printf("\n");
   }
 }
@@ -288,8 +288,8 @@ void print_turn(const struct GameState *state) {
   if (state->turn.num_actions == 0) {
     printf("none\n");
   } else {
-    for (int i = 0; i < state->turn.num_actions; i++) {
-      const char *action = state->turn.actions[i];
+    for (int a = 0; a < state->turn.num_actions; a++) {
+      const char *action = state->turn.actions[a];
       if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ')
         printf("%s's %s\n", state->players[action[0] - 'a'].name, action + 2);
       else
@@ -314,9 +314,9 @@ void print_score(const struct PlayerState *player) {
  */
 void print_winner(const struct GameState *state) {
   int best = 0;
-  for (int i = 1; i < 3; i++)
-    if (state->players[i].num_trios > state->players[best].num_trios)
-      best = i;
+  for (int p = 1; p < 3; p++)
+    if (state->players[p].num_trios > state->players[best].num_trios)
+      best = p;
   if (state->players[best].num_trios == 0)
     printf("none\n");
   else
@@ -329,12 +329,12 @@ void print_winner(const struct GameState *state) {
  * @param board  The board state to print from
  */
 void print_board(const struct BoardState *board) {
-  for (int i = 0; i < 9; i++) {
-    if (i > 0) printf(" ");
-    if (board->state[i] == 'K')
-      printf("%d", board->cards[i]);
+  for (int c = 0; c < 9; c++) {
+    if (c > 0) printf(" ");
+    if (board->state[c] == 'K')
+      printf("%d", board->cards[c]);
     else
-      printf("%c", board->state[i]);
+      printf("%c", board->state[c]);
   }
   printf("\n");
 }
@@ -345,9 +345,9 @@ void print_board(const struct BoardState *board) {
  * @param player  The player state to print from
  */
 void print_hand(const struct PlayerState *player) {
-  for (int i = 0; i < player->hand_size; i++) {
-    if (i > 0) printf(" ");
-    printf("%d", player->hand[i]);
+  for (int c = 0; c < player->hand_size; c++) {
+    if (c > 0) printf(" ");
+    printf("%d", player->hand[c]);
   }
   printf("\n");
 }
@@ -405,8 +405,8 @@ void run_winner(void) {
 void run_score(void) {
   struct GameState state;
   read_game_state(&state);
-  for (int i = 0; i < 3; i++)
-    print_score(&state.players[i]);
+  for (int p = 0; p < 3; p++)
+    print_score(&state.players[p]);
 }
 
 /**
@@ -424,8 +424,8 @@ void run_board(void) {
 void run_players(void) {
   struct GameState state;
   read_game_state(&state);
-  for (int i = 0; i < 3; i++)
-    print_player(&state.players[i]);
+  for (int p = 0; p < 3; p++)
+    print_player(&state.players[p]);
 }
 
 /**
@@ -452,8 +452,8 @@ void run_turn(void) {
 void run_trios(void) {
   struct GameState state;
   read_game_state(&state);
-  for (int i = 0; i < 3; i++)
-    print_trio(&state.players[i]);
+  for (int p = 0; p < 3; p++)
+    print_trio(&state.players[p]);
 }
 
 // Main
