@@ -511,6 +511,12 @@ int validate_game_state(const struct GameState *state) {
       result = 1;
     }
   }
+  for (int p = 0; p < 3; p++) {
+    if (state->players[p].name[0] == '\0') {
+      fprintf(stderr, "error: player '%c' has an empty name\n", 'a' + p);
+      result = 1;
+    }
+  }
   if (state->num_players_entries != 3) {
     fprintf(stderr, "error: players section must have exactly 3 entries\n");
     result = 1;

@@ -186,6 +186,27 @@ setup() {
   assert_stderr --partial "error: board_state must have exactly 9 values"
 }
 
+# Empty player name
+# ------------------
+
+@test "trio validate detects empty name for player a" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/empty_player_name.invalid
+  assert_failure 1
+  assert_stderr --partial "error: player 'a' has an empty name"
+}
+
+@test "trio validate detects empty name for player b" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/empty_player_b_name.invalid
+  assert_failure 1
+  assert_stderr --partial "error: player 'b' has an empty name"
+}
+
+@test "trio validate detects empty name for player c" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/empty_player_c_name.invalid
+  assert_failure 1
+  assert_stderr --partial "error: player 'c' has an empty name"
+}
+
 # Wrong values
 # ------------
 
