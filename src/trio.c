@@ -19,6 +19,10 @@ struct GameState {
   char players[3][MAX_PLAYER_NAME + 1];
   // The index of the current player
   int current;
+  // The number of trios collected by each player
+  int num_trios[3];
+  // The values of trios collected by each player
+  int trios[3][3];
 };
 
 // Parsing
@@ -51,6 +55,24 @@ void parse_current_line(struct GameState *state, char *line) {
 }
 
 /**
+ * Parses a trios line and stores the trio values in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse
+ * @param n      The index of the player
+ */
+void parse_trios_line(struct GameState *state, char *line, int n) {
+  state->num_trios[n] = 0;
+  char *p = line + 5;
+  int value;
+  while (sscanf(p, "%d", &value) == 1) {
+    state->trios[n][state->num_trios[n]++] = value;
+    while (*p == ' ') p++;
+    while (*p >= '0' && *p <= '9') p++;
+  }
+}
+
+/**
  * Reads the game state from stdin
  *
  * @param state  The game state to populate
@@ -58,11 +80,16 @@ void parse_current_line(struct GameState *state, char *line) {
 void read_game_state(struct GameState *state) {
   char line[MAX_LINE];
   bool in_players = false;
+  bool in_trios = false;
   int n = 0;
   state->current = 0;
+  for (int i = 0; i < 3; i++) state->num_trios[i] = 0;
   while (fgets(line, sizeof(line), stdin)) {
     if (strncmp(line, "players:", 8) == 0) {
       in_players = true;
+    } else if (strncmp(line, "trios:", 6) == 0) {
+      in_trios = true;
+      n = 0;
     } else if (in_players) {
       if (line[0] != ' ') {
         in_players = false;
@@ -71,6 +98,11 @@ void read_game_state(struct GameState *state) {
       } else {
         parse_player_line(state, line, n++);
       }
+    } else if (in_trios) {
+      if (line[0] != ' ')
+        in_trios = false;
+      else
+        parse_trios_line(state, line, n++);
     } else if (strncmp(line, "current: ", 9) == 0) {
       parse_current_line(state, line);
     }
@@ -99,6 +131,23 @@ void print_current(struct GameState *state) {
   printf("%s\n", state->players[state->current]);
 }
 
+/**
+ * Prints the trios of a single player
+ *
+ * @param state  The game state to print from
+ * @param n      The index of the player
+ */
+void print_trio(struct GameState *state, int n) {
+  if (state->num_trios[n] == 0) {
+    printf("%s: none\n", state->players[n]);
+  } else {
+    printf("%s:", state->players[n]);
+    for (int i = 0; i < state->num_trios[n]; i++)
+      printf(" %d", state->trios[n][i]);
+    printf("\n");
+  }
+}
+
 // Subcommands
 // -----------
 
@@ -121,6 +170,16 @@ void run_current(void) {
   print_current(&state);
 }
 
+/**
+ * Runs the trios subcommand
+ */
+void run_trios(void) {
+  struct GameState state;
+  read_game_state(&state);
+  for (int i = 0; i < 3; i++)
+    print_trio(&state, i);
+}
+
 // Main
 // ----
 
@@ -135,6 +194,8 @@ int main(int argc, char *argv[]) {
     run_players();
   else if (argc > 1 && strcmp(argv[1], "current") == 0)
     run_current();
+  else if (argc > 1 && strcmp(argv[1], "trios") == 0)
+    run_trios();
   else
     printf("Trio\n");
   return 0;
