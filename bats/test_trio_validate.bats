@@ -123,6 +123,69 @@ setup() {
   assert_stderr --partial "error: duplicate section 'hands'"
 }
 
+# Wrong number of entries
+# -----------------------
+
+@test "trio validate detects too few players" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/players_too_few.invalid
+  assert_failure 1
+  assert_stderr --partial "error: players section must have exactly 3 entries"
+}
+
+@test "trio validate detects too many players" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/players_too_many.invalid
+  assert_failure 1
+  assert_stderr --partial "error: players section must have exactly 3 entries"
+}
+
+@test "trio validate detects too few trios entries" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/trios_too_few.invalid
+  assert_failure 1
+  assert_stderr --partial "error: trios section must have exactly 3 entries"
+}
+
+@test "trio validate detects too many trios entries" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/trios_too_many.invalid
+  assert_failure 1
+  assert_stderr --partial "error: trios section must have exactly 3 entries"
+}
+
+@test "trio validate detects too few hands entries" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/hands_too_few.invalid
+  assert_failure 1
+  assert_stderr --partial "error: hands section must have exactly 3 entries"
+}
+
+@test "trio validate detects too many hands entries" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/hands_too_many.invalid
+  assert_failure 1
+  assert_stderr --partial "error: hands section must have exactly 3 entries"
+}
+
+@test "trio validate detects too few board values" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/board_too_few.invalid
+  assert_failure 1
+  assert_stderr --partial "error: board must have exactly 9 values"
+}
+
+@test "trio validate detects too many board values" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/board_too_many.invalid
+  assert_failure 1
+  assert_stderr --partial "error: board must have exactly 9 values"
+}
+
+@test "trio validate detects too few board_state values" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/board_state_too_few.invalid
+  assert_failure 1
+  assert_stderr --partial "error: board_state must have exactly 9 values"
+}
+
+@test "trio validate detects too many board_state values" {
+  run --separate-stderr $TRIO validate < $EXAMPLES/board_state_too_many.invalid
+  assert_failure 1
+  assert_stderr --partial "error: board_state must have exactly 9 values"
+}
+
 # Wrong values
 # ------------
 

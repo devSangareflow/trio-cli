@@ -96,6 +96,12 @@ struct GameState {
   struct TurnState turn;
   // How many times each mandatory field was seen during parsing
   int seen_fields[FIELD_COUNT];
+  // Number of entries parsed in each section
+  int num_players_entries;
+  int num_trios_entries;
+  int num_hands_entries;
+  int num_board_values;
+  int num_board_state_values;
 };
 
 // Parsing
@@ -171,10 +177,13 @@ void parse_trios_line(struct GameState *state, const char *line, int n) {
 void parse_board_line(struct GameState *state, const char *line) {
   const char *p = line + 7;
   int consumed;
+  state->num_board_values = 0;
   for (int c = 0; c < 9; c++) {
-    sscanf(p, " %d%n", &state->board.cards[c], &consumed);
+    if (sscanf(p, " %d%n", &state->board.cards[c], &consumed) != 1) break;
     p += consumed;
+    state->num_board_values++;
   }
+  if (sscanf(p, " %d", &(int){0}) == 1) state->num_board_values++;
 }
 
 /**
@@ -185,11 +194,16 @@ void parse_board_line(struct GameState *state, const char *line) {
  */
 void parse_board_state_line(struct GameState *state, const char *line) {
   const char *p = line + 13;
+  state->num_board_state_values = 0;
   for (int c = 0; c < 9; c++) {
     p += strspn(p, " ");
+    if (*p == '\n' || *p == '\0') break;
     state->board.state[c] = *p;
     p++;
+    state->num_board_state_values++;
   }
+  p += strspn(p, " ");
+  if (*p != '\n' && *p != '\0') state->num_board_state_values++;
 }
 
 /**
@@ -252,10 +266,10 @@ enum Section detect_section(const char *line) {
 void parse_section_line(struct GameState *state, enum Section section,
                         char *line, int *n) {
   switch (section) {
-    case SECTION_PLAYERS: parse_player_line(state, line, (*n)++); break;
-    case SECTION_TRIOS:   parse_trios_line(state, line, (*n)++);  break;
-    case SECTION_TURN:    parse_turn_line(state, line);           break;
-    case SECTION_HANDS:   parse_hand_line(state, line, (*n)++);   break;
+    case SECTION_PLAYERS: state->num_players_entries++; if (*n < 3) parse_player_line(state, line, (*n)++); break;
+    case SECTION_TRIOS:   state->num_trios_entries++;   if (*n < 3) parse_trios_line(state, line, (*n)++);  break;
+    case SECTION_TURN:    parse_turn_line(state, line);                                                     break;
+    case SECTION_HANDS:   state->num_hands_entries++;   if (*n < 3) parse_hand_line(state, line, (*n)++);   break;
     case SECTION_KNOWN:   parse_known_line(state, line, n);       break;
     default:                                                      break;
   }
@@ -281,6 +295,11 @@ void read_game_state(struct GameState *state) {
   for (int f = 0; f < FIELD_COUNT; f++) {
     state->seen_fields[f] = 0;
   }
+  state->num_players_entries = 0;
+  state->num_trios_entries = 0;
+  state->num_hands_entries = 0;
+  state->num_board_values = 0;
+  state->num_board_state_values = 0;
   while (fgets(line, sizeof(line), stdin)) {
     if (line[0] == ' ') {
       parse_section_line(state, section, line, &n);
@@ -491,6 +510,26 @@ int validate_game_state(const struct GameState *state) {
               field_types[f], field_names[f]);
       result = 1;
     }
+  }
+  if (state->num_players_entries != 3) {
+    fprintf(stderr, "error: players section must have exactly 3 entries\n");
+    result = 1;
+  }
+  if (state->num_trios_entries != 3) {
+    fprintf(stderr, "error: trios section must have exactly 3 entries\n");
+    result = 1;
+  }
+  if (state->num_hands_entries != 3) {
+    fprintf(stderr, "error: hands section must have exactly 3 entries\n");
+    result = 1;
+  }
+  if (state->num_board_values != 9) {
+    fprintf(stderr, "error: board must have exactly 9 values\n");
+    result = 1;
+  }
+  if (state->num_board_state_values != 9) {
+    fprintf(stderr, "error: board_state must have exactly 9 values\n");
+    result = 1;
   }
   if (state->current < 0 || state->current > 2) {
     fprintf(stderr, "error: invalid current player key '%c'\n",
