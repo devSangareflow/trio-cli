@@ -23,6 +23,10 @@ struct GameState {
   int num_trios[3];
   // The values of trios collected by each player
   int trios[3][3];
+  // The number of actions taken in the current turn
+  int num_turn;
+  // The actions taken in the current turn
+  char turn[2][MAX_LINE];
 };
 
 // Parsing
@@ -55,6 +59,21 @@ void parse_current_line(struct GameState *state, char *line) {
 }
 
 /**
+ * Parses a turn action line and stores it in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse (e.g. "  - a lowest\n")
+ */
+void parse_turn_line(struct GameState *state, char *line) {
+  char *action = line + 4;
+  int len = strlen(action);
+  if (len > 0 && action[len - 1] == '\n') action[len - 1] = '\0';
+  strncpy(state->turn[state->num_turn], action, MAX_LINE - 1);
+  state->turn[state->num_turn][MAX_LINE - 1] = '\0';
+  state->num_turn++;
+}
+
+/**
  * Parses a trios line and stores the trio values in the game state
  *
  * @param state  The game state to update
@@ -81,15 +100,18 @@ void read_game_state(struct GameState *state) {
   char line[MAX_LINE];
   bool in_players = false;
   bool in_trios = false;
+  bool in_turn = false;
   int n = 0;
   state->current = 0;
+  state->num_turn = 0;
   for (int i = 0; i < 3; i++) state->num_trios[i] = 0;
   while (fgets(line, sizeof(line), stdin)) {
     if (strncmp(line, "players:", 8) == 0) {
-      in_players = true;
+      in_players = true; in_trios = false; in_turn = false;
     } else if (strncmp(line, "trios:", 6) == 0) {
-      in_trios = true;
-      n = 0;
+      in_trios = true; in_players = false; in_turn = false; n = 0;
+    } else if (strncmp(line, "turn:", 5) == 0) {
+      in_turn = true; in_players = false; in_trios = false;
     } else if (in_players) {
       if (line[0] != ' ') {
         in_players = false;
@@ -99,10 +121,11 @@ void read_game_state(struct GameState *state) {
         parse_player_line(state, line, n++);
       }
     } else if (in_trios) {
-      if (line[0] != ' ')
-        in_trios = false;
-      else
-        parse_trios_line(state, line, n++);
+      if (line[0] != ' ') in_trios = false;
+      else parse_trios_line(state, line, n++);
+    } else if (in_turn) {
+      if (line[0] != ' ') in_turn = false;
+      else parse_turn_line(state, line);
     } else if (strncmp(line, "current: ", 9) == 0) {
       parse_current_line(state, line);
     }
@@ -148,6 +171,25 @@ void print_trio(struct GameState *state, int n) {
   }
 }
 
+/**
+ * Prints the actions taken in the current turn
+ *
+ * @param state  The game state to print from
+ */
+void print_turn(struct GameState *state) {
+  if (state->num_turn == 0) {
+    printf("none\n");
+  } else {
+    for (int i = 0; i < state->num_turn; i++) {
+      char *action = state->turn[i];
+      if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ')
+        printf("%s's %s\n", state->players[action[0] - 'a'], action + 2);
+      else
+        printf("%s\n", action);
+    }
+  }
+}
+
 // Subcommands
 // -----------
 
@@ -168,6 +210,15 @@ void run_current(void) {
   struct GameState state;
   read_game_state(&state);
   print_current(&state);
+}
+
+/**
+ * Runs the turn subcommand
+ */
+void run_turn(void) {
+  struct GameState state;
+  read_game_state(&state);
+  print_turn(&state);
 }
 
 /**
@@ -196,6 +247,8 @@ int main(int argc, char *argv[]) {
     run_current();
   else if (argc > 1 && strcmp(argv[1], "trios") == 0)
     run_trios();
+  else if (argc > 1 && strcmp(argv[1], "turn") == 0)
+    run_turn();
   else
     printf("Trio\n");
   return 0;

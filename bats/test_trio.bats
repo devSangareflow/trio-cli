@@ -42,3 +42,13 @@ setup() {
   assert_line --index 1 'Bob: 2'
   assert_line --index 2 'Charlie: none'
 }
+
+@test "trio turn < examples/game01.trio prints none" {
+  run $TRIO turn < $EXAMPLES/game01.trio
+  assert_output 'none'
+}
+
+@test "trio turn < examples/game02.trio prints the turn actions" {
+  run $TRIO turn < $EXAMPLES/game02.trio
+  assert_line --index 0 "Alice's lowest"
+}
