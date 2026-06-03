@@ -119,7 +119,7 @@ void read_game_state(struct GameState *state) {
  * @param n      The index of the player to print
  */
 void print_player(struct GameState *state, int n) {
-  printf("%c: %s\n", 'a' + n, state->players[n]);
+  printf("%s\n", state->players[n]);
 }
 
 /**

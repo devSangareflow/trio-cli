@@ -14,9 +14,9 @@ setup() {
 
 @test "trio players < examples/game01.trio prints the players" {
   run $TRIO players < $EXAMPLES/game01.trio
-  assert_line --index 0 'a: Alice'
-  assert_line --index 1 'b: Bob'
-  assert_line --index 2 'c: Charlie'
+  assert_line --index 0 'Alice'
+  assert_line --index 1 'Bob'
+  assert_line --index 2 'Charlie'
 }
 
 @test "trio current < examples/game01.trio prints the current player" {
