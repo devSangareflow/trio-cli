@@ -7,9 +7,22 @@ setup() {
   EXAMPLES=$BATS_TEST_DIRNAME/../examples
 }
 
-@test "trio prints Trio" {
+@test "trio prints help when no subcommand is provided" {
   run $TRIO
-  assert_output 'Trio'
+  assert_output --partial 'Usage'
+  assert_output --partial 'players'
+  assert_output --partial 'current'
+  assert_output --partial 'board'
+  assert_output --partial 'trios'
+  assert_output --partial 'score'
+  assert_output --partial 'winner'
+  assert_output --partial 'turn'
+  assert_output --partial 'help'
+}
+
+@test "trio help prints help" {
+  run $TRIO help
+  assert_output --partial 'Usage'
 }
 
 @test "trio players < examples/game01.trio prints the players" {
@@ -75,4 +88,14 @@ setup() {
   assert_line --index 0 'Alice: 2'
   assert_line --index 1 'Bob: 1'
   assert_line --index 2 'Charlie: 0'
+}
+
+@test "trio winner < examples/game01.trio prints none" {
+  run $TRIO winner < $EXAMPLES/game01.trio
+  assert_output 'none'
+}
+
+@test "trio winner < examples/game02.trio prints the winner" {
+  run $TRIO winner < $EXAMPLES/game02.trio
+  assert_output 'Alice'
 }

@@ -264,6 +264,22 @@ void print_score(const struct GameState *state, int n) {
 }
 
 /**
+ * Prints the winner, or "none" if no trios have been collected yet
+ *
+ * @param state  The game state to print from
+ */
+void print_winner(const struct GameState *state) {
+  int best = 0;
+  for (int i = 1; i < 3; i++)
+    if (state->num_trios[i] > state->num_trios[best])
+      best = i;
+  if (state->num_trios[best] == 0)
+    printf("none\n");
+  else
+    printf("%s\n", state->players[best]);
+}
+
+/**
  * Prints the public view of the board
  *
  * @param state  The game state to print from
@@ -279,8 +295,40 @@ void print_board(const struct GameState *state) {
   printf("\n");
 }
 
+// Help
+// ----
+
+/**
+ * Prints the help message
+ */
+void print_help(void) {
+  printf("Usage: trio [<subcommand>]\n");
+  printf("\n");
+  printf("Reads a .trio file on stdin and prints the result on stdout.\n");
+  printf("If no subcommand is provided, this help is printed.\n");
+  printf("\n");
+  printf("Subcommands:\n");
+  printf("  players  print the players\n");
+  printf("  current  print the current player\n");
+  printf("  board    print the board\n");
+  printf("  trios    print the collected trios\n");
+  printf("  score    print the scores\n");
+  printf("  winner   print the winner\n");
+  printf("  turn     print the current turn actions\n");
+  printf("  help     print this help\n");
+}
+
 // Subcommands
 // -----------
+
+/**
+ * Runs the winner subcommand
+ */
+void run_winner(void) {
+  struct GameState state;
+  read_game_state(&state);
+  print_winner(&state);
+}
 
 /**
  * Runs the score subcommand
@@ -361,7 +409,9 @@ int main(int argc, char *argv[]) {
     run_board();
   else if (argc > 1 && strcmp(argv[1], "score") == 0)
     run_score();
+  else if (argc > 1 && strcmp(argv[1], "winner") == 0)
+    run_winner();
   else
-    printf("Trio\n");
+    print_help();
   return 0;
 }
