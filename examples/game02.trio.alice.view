@@ -1,0 +1,14 @@
+players:
+  a: Alice
+  b: Bob
+  c: Charlie
+current: c
+trios:
+  a: 1 12
+  b: 2
+  c:
+board: ? ? _ ? ? 4 ? ? ?
+hands:
+  a: 3 5 5 11
+  b: 4 6 ? ? ? 11
+  c: ? ? ? ? ? ? ? ?
