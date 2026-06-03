@@ -548,12 +548,12 @@ void print_known(const struct PlayerState *player) {
 // ----------
 
 /**
- * Validates the game state and prints errors on stderr
+ * Validates that all mandatory fields are present and not duplicated
  *
- * @param app  The app state to validate
- * @return     0 if valid, 1 otherwise
+ * @param parsing  The parsing state to validate
+ * @return         0 if valid, 1 otherwise
  */
-int validate_game_state(const struct AppState *app) {
+int validate_fields(const struct ParsingState *parsing) {
   int result = 0;
   static const char *field_names[] = {
     "players", "current", "turn", "board_state",
@@ -564,47 +564,94 @@ int validate_game_state(const struct AppState *app) {
     "section", "section", "key", "section"
   };
   for (int f = 0; f < FIELD_COUNT; f++) {
-    if (app->parsing.seen_fields[f] == 0) {
+    if (parsing->seen_fields[f] == 0) {
       fprintf(stderr, "error: missing %s '%s'\n",
               field_types[f], field_names[f]);
       result = 1;
-    } else if (app->parsing.seen_fields[f] > 1) {
+    } else if (parsing->seen_fields[f] > 1) {
       fprintf(stderr, "error: duplicate %s '%s'\n",
               field_types[f], field_names[f]);
       result = 1;
     }
   }
+  return result;
+}
+
+/**
+ * Validates that all player names are non-empty
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_player_names(const struct GameState *game) {
+  int result = 0;
   for (int p = 0; p < 3; p++) {
-    if (app->game.players[p].name[0] == '\0') {
+    if (game->players[p].name[0] == '\0') {
       fprintf(stderr, "error: player '%c' has an empty name\n", 'a' + p);
       result = 1;
     }
   }
-  if (app->parsing.num_players_entries != 3) {
+  return result;
+}
+
+/**
+ * Validates that all sections have the correct number of entries
+ *
+ * @param parsing  The parsing state to validate
+ * @return         0 if valid, 1 otherwise
+ */
+int validate_entry_counts(const struct ParsingState *parsing) {
+  int result = 0;
+  if (parsing->num_players_entries != 3) {
     fprintf(stderr, "error: players section must have exactly 3 entries\n");
     result = 1;
   }
-  if (app->parsing.num_trios_entries != 3) {
+  if (parsing->num_trios_entries != 3) {
     fprintf(stderr, "error: trios section must have exactly 3 entries\n");
     result = 1;
   }
-  if (app->parsing.num_hands_entries != 3) {
+  if (parsing->num_hands_entries != 3) {
     fprintf(stderr, "error: hands section must have exactly 3 entries\n");
     result = 1;
   }
-  if (app->parsing.num_board_values != 9) {
+  if (parsing->num_board_values != 9) {
     fprintf(stderr, "error: board must have exactly 9 values\n");
     result = 1;
   }
-  if (app->parsing.num_board_state_values != 9) {
+  if (parsing->num_board_state_values != 9) {
     fprintf(stderr, "error: board_state must have exactly 9 values\n");
     result = 1;
   }
-  if (app->game.current < 0 || app->game.current > 2) {
+  return result;
+}
+
+/**
+ * Validates that the current player key is valid
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_current(const struct GameState *game) {
+  if (game->current < 0 || game->current > 2) {
     fprintf(stderr, "error: invalid current player key '%c'\n",
-            'a' + app->game.current);
-    result = 1;
+            'a' + game->current);
+    return 1;
   }
+  return 0;
+}
+
+/**
+ * Validates the game state and prints errors on stderr
+ *
+ * @param app  The app state to validate
+ * @return     0 if valid, 1 otherwise
+ */
+int validate_game_state(const struct AppState *app) {
+  int result = 0;
+  result |= validate_fields(&app->parsing);
+  result |= validate_player_names(&app->game);
+  result |= validate_entry_counts(&app->parsing);
+  result |= validate_current(&app->game);
   return result;
 }
 
