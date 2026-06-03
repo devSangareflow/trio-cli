@@ -38,6 +38,10 @@ struct GameState {
   int num_turn;
   // The actions taken in the current turn
   char turn[2][MAX_LINE];
+  // The card values on the board
+  int board[9];
+  // The state of each board position ('?', '_', or 'K')
+  char board_state[9];
 };
 
 // Parsing
@@ -103,6 +107,36 @@ void parse_trios_line(struct GameState *state, char *line, int n) {
 }
 
 /**
+ * Parses the board line and stores the card values in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse (e.g. "board: 8 3 2 6 9 4 5 10 7\n")
+ */
+void parse_board_line(struct GameState *state, char *line) {
+  char *p = line + 7;
+  int consumed;
+  for (int i = 0; i < 9; i++) {
+    sscanf(p, " %d%n", &state->board[i], &consumed);
+    p += consumed;
+  }
+}
+
+/**
+ * Parses the board_state line and stores the states in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse (e.g. "board_state: ? ? _ ? ? K ? ? ?\n")
+ */
+void parse_board_state_line(struct GameState *state, char *line) {
+  char *p = line + 13;
+  for (int i = 0; i < 9; i++) {
+    p += strspn(p, " ");
+    state->board_state[i] = *p;
+    p++;
+  }
+}
+
+/**
  * Detects the section header in a line
  *
  * @param line  The line to check
@@ -128,8 +162,8 @@ void parse_section_line(struct GameState *state, enum Section section,
   switch (section) {
     case SECTION_PLAYERS: parse_player_line(state, line, (*n)++); break;
     case SECTION_TRIOS:   parse_trios_line(state, line, (*n)++);  break;
-    case SECTION_TURN:    parse_turn_line(state, line);            break;
-    default:                                                       break;
+    case SECTION_TURN:    parse_turn_line(state, line);           break;
+    default:                                                      break;
   }
 }
 
@@ -150,6 +184,10 @@ void read_game_state(struct GameState *state) {
       parse_section_line(state, section, line, &n);
     } else if (strncmp(line, "current: ", 9) == 0) {
       parse_current_line(state, line);
+    } else if (strncmp(line, "board_state: ", 13) == 0) {
+      parse_board_state_line(state, line);
+    } else if (strncmp(line, "board: ", 7) == 0) {
+      parse_board_line(state, line);
     } else {
       section = detect_section(line);
       n = 0;
@@ -215,8 +253,33 @@ void print_turn(struct GameState *state) {
   }
 }
 
+/**
+ * Prints the public view of the board
+ *
+ * @param state  The game state to print from
+ */
+void print_board(struct GameState *state) {
+  for (int i = 0; i < 9; i++) {
+    if (i > 0) printf(" ");
+    if (state->board_state[i] == 'K')
+      printf("%d", state->board[i]);
+    else
+      printf("%c", state->board_state[i]);
+  }
+  printf("\n");
+}
+
 // Subcommands
 // -----------
+
+/**
+ * Runs the board subcommand
+ */
+void run_board(void) {
+  struct GameState state;
+  read_game_state(&state);
+  print_board(&state);
+}
 
 /**
  * Runs the players subcommand
@@ -274,6 +337,8 @@ int main(int argc, char *argv[]) {
     run_trios();
   else if (argc > 1 && strcmp(argv[1], "turn") == 0)
     run_turn();
+  else if (argc > 1 && strcmp(argv[1], "board") == 0)
+    run_board();
   else
     printf("Trio\n");
   return 0;

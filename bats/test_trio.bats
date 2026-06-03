@@ -52,3 +52,13 @@ setup() {
   run $TRIO turn < $EXAMPLES/game02.trio
   assert_line --index 0 "Alice's lowest"
 }
+
+@test "trio board < examples/game01.trio prints the board" {
+  run $TRIO board < $EXAMPLES/game01.trio
+  assert_output '? ? ? ? ? ? ? ? ?'
+}
+
+@test "trio board < examples/game02.trio prints the board" {
+  run $TRIO board < $EXAMPLES/game02.trio
+  assert_output '? ? _ ? ? 4 ? ? ?'
+}
