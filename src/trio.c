@@ -630,6 +630,7 @@ void print_help(void) {
   printf("  winner       print the winner\n");
   printf("  turn         print the current turn actions\n");
   printf("  known        print the known cards per player\n");
+  printf("  init         generate an initial .trio file from a .init file\n");
   printf("  validate     validate the game state from stdin\n");
   printf("  hand <a|b|c> print the hand of a player\n");
   printf("  help         print this help\n");
@@ -819,6 +820,7 @@ int get_action_value(const struct GameState *game,
     return game->board.cards[action[6] - '1'];
   }
   int p = action[0] - 'a';
+  if (p < 0 || p > 2 || action[1] != ' ') return 0;
   int is_lowest = strcmp(action + 2, "lowest") == 0;
   int count = 0;
   for (int i = 0; i < action_idx; i++) {
@@ -1153,6 +1155,52 @@ int validate_game_state(const struct AppState *app) {
 // -----------
 
 /**
+ * Prints a full .trio file from a game state to stdout
+ *
+ * @param game  The game state to print
+ */
+void print_trio_file(const struct GameState *game) {
+  printf("players:\n");
+  for (int p = 0; p < 3; p++)
+    printf("  %c: %s\n", 'a' + p, game->players[p].name);
+  printf("current: %c\n", 'a' + game->current);
+  printf("turn:\n");
+  printf("board_state:");
+  for (int c = 0; c < 9; c++)
+    printf(" ?");
+  printf("\n");
+  printf("known:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:\n", 'a' + p);
+    printf("    lowest: 0\n");
+    printf("    highest: 0\n");
+  }
+  printf("trios:\n");
+  for (int p = 0; p < 3; p++)
+    printf("  %c:\n", 'a' + p);
+  printf("board:");
+  for (int c = 0; c < 9; c++)
+    printf(" %d", game->board.cards[c]);
+  printf("\n");
+  printf("hands:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:", 'a' + p);
+    for (int c = 0; c < game->players[p].hand_size; c++)
+      printf(" %d", game->players[p].hand[c]);
+    printf("\n");
+  }
+}
+
+/**
+ * Runs the init subcommand
+ */
+void run_init(void) {
+  struct AppState app;
+  read_game_state(&app);
+  print_trio_file(&app.game);
+}
+
+/**
  * Runs the validate subcommand
  *
  * @return  0 if valid, 1 otherwise
@@ -1316,6 +1364,8 @@ int dispatch(int argc, char *argv[]) {
     run_known();
   } else if (strcmp(argv[1], "hand") == 0) {
     run_hand(argv[2][0]);
+  } else if (strcmp(argv[1], "init") == 0) {
+    run_init();
   } else if (strcmp(argv[1], "validate") == 0) {
     return run_validate();
   } else {
