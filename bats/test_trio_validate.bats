@@ -319,6 +319,27 @@ setup() {
   assert_stderr --partial "error: invalid turn action 'board 0'"
 }
 
+# Invalid known structure
+# -----------------------
+
+@test "trio validate detects missing lowest in known section" {
+  run --separate-stderr $TRIO validate < $INVALID/known_missing_lowest.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing 'lowest' for player 'a' in known section"
+}
+
+@test "trio validate detects missing highest in known section" {
+  run --separate-stderr $TRIO validate < $INVALID/known_missing_highest.invalid
+  assert_failure 1
+  assert_stderr --partial "error: missing 'highest' for player 'a' in known section"
+}
+
+@test "trio validate detects duplicate lowest in known section" {
+  run --separate-stderr $TRIO validate < $INVALID/known_duplicate_lowest.invalid
+  assert_failure 1
+  assert_stderr --partial "error: duplicate 'lowest' for player 'a' in known section"
+}
+
 @test "trio validate detects invalid current player key" {
   run --separate-stderr $TRIO validate < $INVALID/current_invalid_key.invalid
   assert_failure 1
