@@ -1,4 +1,3 @@
-#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -12,6 +11,18 @@
 
 // Types
 // -----
+
+// The current section being parsed
+enum Section {
+  // No section, or an unrecognized section
+  SECTION_NONE,
+  // The players section
+  SECTION_PLAYERS,
+  // The trios section
+  SECTION_TRIOS,
+  // The turn section
+  SECTION_TURN
+};
 
 // A game state
 struct GameState {
@@ -39,8 +50,8 @@ struct GameState {
  * @param line   The line to parse
  * @param n      The index of the player
  */
-void parse_player_line(struct GameState* state, char* line, int n) {
-  char* name = line + 5;
+void parse_player_line(struct GameState *state, char *line, int n) {
+  char *name = line + 5;
   int len = strlen(name);
   if (len > 0 && name[len - 1] == '\n')
     name[len - 1] = '\0';
@@ -92,42 +103,56 @@ void parse_trios_line(struct GameState *state, char *line, int n) {
 }
 
 /**
+ * Detects the section header in a line
+ *
+ * @param line  The line to check
+ * @return      The section, or SECTION_NONE if not a header
+ */
+enum Section detect_section(char *line) {
+  if (strncmp(line, "players:", 8) == 0) return SECTION_PLAYERS;
+  if (strncmp(line, "trios:", 6) == 0)   return SECTION_TRIOS;
+  if (strncmp(line, "turn:", 5) == 0)    return SECTION_TURN;
+  return SECTION_NONE;
+}
+
+/**
+ * Parses an indented line within a section
+ *
+ * @param state    The game state to update
+ * @param section  The current section
+ * @param line     The line to parse
+ * @param n        The player index counter (incremented for players/trios)
+ */
+void parse_section_line(struct GameState *state, enum Section section,
+                        char *line, int *n) {
+  switch (section) {
+    case SECTION_PLAYERS: parse_player_line(state, line, (*n)++); break;
+    case SECTION_TRIOS:   parse_trios_line(state, line, (*n)++);  break;
+    case SECTION_TURN:    parse_turn_line(state, line);            break;
+    default:                                                       break;
+  }
+}
+
+/**
  * Reads the game state from stdin
  *
  * @param state  The game state to populate
  */
 void read_game_state(struct GameState *state) {
   char line[MAX_LINE];
-  bool in_players = false;
-  bool in_trios = false;
-  bool in_turn = false;
+  enum Section section = SECTION_NONE;
   int n = 0;
   state->current = 0;
   state->num_turn = 0;
   for (int i = 0; i < 3; i++) state->num_trios[i] = 0;
   while (fgets(line, sizeof(line), stdin)) {
-    if (strncmp(line, "players:", 8) == 0) {
-      in_players = true; in_trios = false; in_turn = false;
-    } else if (strncmp(line, "trios:", 6) == 0) {
-      in_trios = true; in_players = false; in_turn = false; n = 0;
-    } else if (strncmp(line, "turn:", 5) == 0) {
-      in_turn = true; in_players = false; in_trios = false;
-    } else if (in_players) {
-      if (line[0] != ' ') {
-        in_players = false;
-        if (strncmp(line, "current: ", 9) == 0)
-          parse_current_line(state, line);
-      } else {
-        parse_player_line(state, line, n++);
-      }
-    } else if (in_trios) {
-      if (line[0] != ' ') in_trios = false;
-      else parse_trios_line(state, line, n++);
-    } else if (in_turn) {
-      if (line[0] != ' ') in_turn = false;
-      else parse_turn_line(state, line);
+    if (line[0] == ' ') {
+      parse_section_line(state, section, line, &n);
     } else if (strncmp(line, "current: ", 9) == 0) {
       parse_current_line(state, line);
+    } else {
+      section = detect_section(line);
+      n = 0;
     }
   }
 }
