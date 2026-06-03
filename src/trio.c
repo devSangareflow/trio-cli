@@ -69,7 +69,7 @@ void parse_player_line(struct GameState *state, char *line, int n) {
  * @param state  The game state to update
  * @param line   The line to parse
  */
-void parse_current_line(struct GameState *state, char *line) {
+void parse_current_line(struct GameState *state, const char *line) {
   state->current = line[9] - 'a';
 }
 
@@ -95,9 +95,9 @@ void parse_turn_line(struct GameState *state, char *line) {
  * @param line   The line to parse
  * @param n      The index of the player
  */
-void parse_trios_line(struct GameState *state, char *line, int n) {
+void parse_trios_line(struct GameState *state, const char *line, int n) {
   state->num_trios[n] = 0;
-  char *p = line + 5;
+  const char *p = line + 5;
   int value;
   while (sscanf(p, "%d", &value) == 1) {
     state->trios[n][state->num_trios[n]++] = value;
@@ -112,8 +112,8 @@ void parse_trios_line(struct GameState *state, char *line, int n) {
  * @param state  The game state to update
  * @param line   The line to parse (e.g. "board: 8 3 2 6 9 4 5 10 7\n")
  */
-void parse_board_line(struct GameState *state, char *line) {
-  char *p = line + 7;
+void parse_board_line(struct GameState *state, const char *line) {
+  const char *p = line + 7;
   int consumed;
   for (int i = 0; i < 9; i++) {
     sscanf(p, " %d%n", &state->board[i], &consumed);
@@ -127,8 +127,8 @@ void parse_board_line(struct GameState *state, char *line) {
  * @param state  The game state to update
  * @param line   The line to parse (e.g. "board_state: ? ? _ ? ? K ? ? ?\n")
  */
-void parse_board_state_line(struct GameState *state, char *line) {
-  char *p = line + 13;
+void parse_board_state_line(struct GameState *state, const char *line) {
+  const char *p = line + 13;
   for (int i = 0; i < 9; i++) {
     p += strspn(p, " ");
     state->board_state[i] = *p;
@@ -142,7 +142,7 @@ void parse_board_state_line(struct GameState *state, char *line) {
  * @param line  The line to check
  * @return      The section, or SECTION_NONE if not a header
  */
-enum Section detect_section(char *line) {
+enum Section detect_section(const char *line) {
   if (strncmp(line, "players:", 8) == 0) return SECTION_PLAYERS;
   if (strncmp(line, "trios:", 6) == 0)   return SECTION_TRIOS;
   if (strncmp(line, "turn:", 5) == 0)    return SECTION_TURN;
@@ -204,7 +204,7 @@ void read_game_state(struct GameState *state) {
  * @param state  The game state to print from
  * @param n      The index of the player to print
  */
-void print_player(struct GameState *state, int n) {
+void print_player(const struct GameState *state, int n) {
   printf("%s\n", state->players[n]);
 }
 
@@ -213,7 +213,7 @@ void print_player(struct GameState *state, int n) {
  *
  * @param state  The game state to print from
  */
-void print_current(struct GameState *state) {
+void print_current(const struct GameState *state) {
   printf("%s\n", state->players[state->current]);
 }
 
@@ -223,7 +223,7 @@ void print_current(struct GameState *state) {
  * @param state  The game state to print from
  * @param n      The index of the player
  */
-void print_trio(struct GameState *state, int n) {
+void print_trio(const struct GameState *state, int n) {
   if (state->num_trios[n] == 0) {
     printf("%s: none\n", state->players[n]);
   } else {
@@ -239,12 +239,12 @@ void print_trio(struct GameState *state, int n) {
  *
  * @param state  The game state to print from
  */
-void print_turn(struct GameState *state) {
+void print_turn(const struct GameState *state) {
   if (state->num_turn == 0) {
     printf("none\n");
   } else {
     for (int i = 0; i < state->num_turn; i++) {
-      char *action = state->turn[i];
+      const char *action = state->turn[i];
       if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ')
         printf("%s's %s\n", state->players[action[0] - 'a'], action + 2);
       else
@@ -258,7 +258,7 @@ void print_turn(struct GameState *state) {
  *
  * @param state  The game state to print from
  */
-void print_board(struct GameState *state) {
+void print_board(const struct GameState *state) {
   for (int i = 0; i < 9; i++) {
     if (i > 0) printf(" ");
     if (state->board_state[i] == 'K')
