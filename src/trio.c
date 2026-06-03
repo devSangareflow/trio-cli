@@ -12,6 +12,28 @@
 // Types
 // -----
 
+// The mandatory fields of a game state
+enum Field {
+  // The players section
+  FIELD_PLAYERS,
+  // The current key
+  FIELD_CURRENT,
+  // The turn section
+  FIELD_TURN,
+  // The board_state key
+  FIELD_BOARD_STATE,
+  // The known section
+  FIELD_KNOWN,
+  // The trios section
+  FIELD_TRIOS,
+  // The board key
+  FIELD_BOARD,
+  // The hands section
+  FIELD_HANDS,
+  // The number of fields (used for array sizing)
+  FIELD_COUNT
+};
+
 // The current section being parsed
 enum Section {
   // No section, or an unrecognized section
@@ -74,8 +96,45 @@ struct GameState {
   struct TurnState turn;
 };
 
-// Parsing
-// -------
+// The parsing state (tracks structural properties during parsing)
+struct ParsingState {
+  // How many times each mandatory field was seen during parsing
+  int seen_fields[FIELD_COUNT];
+  // Number of entries parsed in the players section
+  int num_players_entries;
+  // Number of entries parsed in the trios section
+  int num_trios_entries;
+  // Number of entries parsed in the hands section
+  int num_hands_entries;
+  // Number of values parsed on the board line
+  int num_board_values;
+  // Number of values parsed on the board_state line
+  int num_board_state_values;
+  // Expected key at the position of the first wrong key in players section
+  char players_expected_key;
+  // First wrong key found in the players section (0 if none)
+  char players_wrong_key;
+  // Expected key at the position of the first wrong key in trios section
+  char trios_expected_key;
+  // First wrong key found in the trios section (0 if none)
+  char trios_wrong_key;
+  // Expected key at the position of the first wrong key in hands section
+  char hands_expected_key;
+  // First wrong key found in the hands section (0 if none)
+  char hands_wrong_key;
+  // Number of times 'lowest' appears per player in the known section
+  int known_lowest_count[3];
+  // Number of times 'highest' appears per player in the known section
+  int known_highest_count[3];
+};
+
+// The application state (game state + parsing state)
+struct AppState {
+  // The game state
+  struct GameState game;
+  // The parsing state
+  struct ParsingState parsing;
+};
 
 /**
  * Parses a player line and stores the player's name in the game state
@@ -84,13 +143,13 @@ struct GameState {
  * @param line   The line to parse
  * @param n      The index of the player
  */
-void parse_player_line(struct GameState *state, char *line, int n) {
-  char *name = line + 5;
+void parse_player_line(struct GameState *state, const char *line, int n) {
+  const char *name = line + 5;
   int len = strlen(name);
-  if (len > 0 && name[len - 1] == '\n')
-    name[len - 1] = '\0';
-  strncpy(state->players[n].name, name, MAX_PLAYER_NAME);
-  state->players[n].name[MAX_PLAYER_NAME] = '\0';
+  if (len > 0 && name[len - 1] == '\n') len--;
+  strncpy(state->players[n].name, name,
+          len < MAX_PLAYER_NAME ? len : MAX_PLAYER_NAME);
+  state->players[n].name[len < MAX_PLAYER_NAME ? len : MAX_PLAYER_NAME] = '\0';
 }
 
 /**
@@ -107,9 +166,10 @@ void parse_current_line(struct GameState *state, const char *line) {
  * Parses a turn action line and stores it in the game state
  *
  * @param state  The game state to update
- * @param line   The line to parse (e.g. "  - a lowest\n")
+ * @param line   The line to parse
  */
 void parse_turn_line(struct GameState *state, char *line) {
+  if (state->turn.num_actions >= 2) return;
   char *action = line + 4;
   int len = strlen(action);
   if (len > 0 && action[len - 1] == '\n') action[len - 1] = '\0';
@@ -130,7 +190,7 @@ void parse_trios_line(struct GameState *state, const char *line, int n) {
   state->players[n].num_trios = 0;
   const char *p = line + 5;
   int value;
-  while (sscanf(p, "%d", &value) == 1) {
+  while (sscanf(p, "%d", &value) == 1 && state->players[n].num_trios < 3) {
     state->players[n].trios[state->players[n].num_trios++] = value;
     while (*p == ' ') p++;
     while (*p >= '0' && *p <= '9') p++;
@@ -138,40 +198,49 @@ void parse_trios_line(struct GameState *state, const char *line, int n) {
 }
 
 /**
- * Parses the board line and stores the card values in the game state
+ * Parses the board line and stores the card values in the app state
  *
- * @param state  The game state to update
- * @param line   The line to parse (e.g. "board: 8 3 2 6 9 4 5 10 7\n")
+ * @param app   The app state to update
+ * @param line  The line to parse
  */
-void parse_board_line(struct GameState *state, const char *line) {
+void parse_board_line(struct AppState *app, const char *line) {
   const char *p = line + 7;
   int consumed;
+  app->parsing.num_board_values = 0;
   for (int c = 0; c < 9; c++) {
-    sscanf(p, " %d%n", &state->board.cards[c], &consumed);
+    if (sscanf(p, " %d%n",
+               &app->game.board.cards[c], &consumed) != 1) break;
     p += consumed;
+    app->parsing.num_board_values++;
   }
+  if (sscanf(p, " %d", &(int){0}) == 1) app->parsing.num_board_values++;
 }
 
 /**
- * Parses the board_state line and stores the states in the game state
+ * Parses the board_state line and stores the states in the app state
  *
- * @param state  The game state to update
- * @param line   The line to parse (e.g. "board_state: ? ? _ ? ? K ? ? ?\n")
+ * @param app   The app state to update
+ * @param line  The line to parse
  */
-void parse_board_state_line(struct GameState *state, const char *line) {
+void parse_board_state_line(struct AppState *app, const char *line) {
   const char *p = line + 13;
+  app->parsing.num_board_state_values = 0;
   for (int c = 0; c < 9; c++) {
     p += strspn(p, " ");
-    state->board.state[c] = *p;
+    if (*p == '\n' || *p == '\0') break;
+    app->game.board.state[c] = *p;
     p++;
+    app->parsing.num_board_state_values++;
   }
+  p += strspn(p, " ");
+  if (*p != '\n' && *p != '\0') app->parsing.num_board_state_values++;
 }
 
 /**
  * Parses a hand line and stores the card values in the game state
  *
  * @param state  The game state to update
- * @param line   The line to parse (e.g. "  a: 1 1 2 4 6 7 9 11 12\n")
+ * @param line   The line to parse
  * @param n      The index of the player
  */
 void parse_hand_line(struct GameState *state, const char *line, int n) {
@@ -185,19 +254,21 @@ void parse_hand_line(struct GameState *state, const char *line, int n) {
 }
 
 /**
- * Parses a known section line and stores the known counts in the game state
+ * Parses a known section line and stores the known counts in the app state
  *
- * @param state  The game state to update
- * @param line   The line to parse
- * @param n      The current player index (updated when a player key is found)
+ * @param app   The app state to update
+ * @param line  The line to parse
+ * @param n     The current player index
  */
-void parse_known_line(struct GameState *state, const char *line, int *n) {
+void parse_known_line(struct AppState *app, const char *line, int *n) {
   if (line[2] >= 'a' && line[2] <= 'c' && line[3] == ':') {
     *n = line[2] - 'a';
   } else if (strncmp(line + 4, "lowest: ", 8) == 0) {
-    state->players[*n].known_lowest = line[12] - '0';
+    app->game.players[*n].known_lowest = line[12] - '0';
+    app->parsing.known_lowest_count[*n]++;
   } else if (strncmp(line + 4, "highest: ", 9) == 0) {
-    state->players[*n].known_highest = line[13] - '0';
+    app->game.players[*n].known_highest = line[13] - '0';
+    app->parsing.known_highest_count[*n]++;
   }
 }
 
@@ -217,55 +288,173 @@ enum Section detect_section(const char *line) {
 }
 
 /**
- * Parses an indented line within a section
+ * Parses a single player entry line in a player-keyed section
  *
- * @param state    The game state to update
- * @param section  The current section
- * @param line     The line to parse
- * @param n        The player index counter (incremented for players/trios/hands)
+ * @param app           The app state to update
+ * @param line          The line to parse
+ * @param n             The player index counter
+ * @param num_entries   The entry count to increment
+ * @param expected_key  The expected key field to update on mismatch
+ * @param wrong_key     The wrong key field to update on mismatch
+ * @param parse_fn      The parse function to call
  */
-void parse_section_line(struct GameState *state, enum Section section,
-                        char *line, int *n) {
-  switch (section) {
-    case SECTION_PLAYERS: parse_player_line(state, line, (*n)++); break;
-    case SECTION_TRIOS:   parse_trios_line(state, line, (*n)++);  break;
-    case SECTION_TURN:    parse_turn_line(state, line);           break;
-    case SECTION_HANDS:   parse_hand_line(state, line, (*n)++);   break;
-    case SECTION_KNOWN:   parse_known_line(state, line, n);       break;
-    default:                                                      break;
+void parse_player_section_entry(struct AppState *app, char *line, int *n,
+    int *num_entries, char *expected_key, char *wrong_key,
+    void (*parse_fn)(struct GameState *, const char *, int)) {
+  (*num_entries)++;
+  if (*n < 3) {
+    if (line[2] != 'a' + *n && !*wrong_key) {
+      *expected_key = 'a' + *n;
+      *wrong_key = line[2];
+    }
+    parse_fn(&app->game, line, (*n)++);
   }
 }
 
 /**
- * Reads the game state from stdin
+ * Parses an indented line within a section
  *
- * @param state  The game state to populate
+ * @param app      The app state to update
+ * @param section  The current section
+ * @param line     The line to parse
+ * @param n        The player index counter
  */
-void read_game_state(struct GameState *state) {
+void parse_section_line(struct AppState *app,
+                        enum Section section, char *line, int *n) {
+  switch (section) {
+    case SECTION_PLAYERS:
+      parse_player_section_entry(app, line, n,
+          &app->parsing.num_players_entries,
+          &app->parsing.players_expected_key,
+          &app->parsing.players_wrong_key,
+          parse_player_line);
+      break;
+    case SECTION_TRIOS:
+      parse_player_section_entry(app, line, n,
+          &app->parsing.num_trios_entries,
+          &app->parsing.trios_expected_key,
+          &app->parsing.trios_wrong_key,
+          parse_trios_line);
+      break;
+    case SECTION_TURN:
+      parse_turn_line(&app->game, line);
+      break;
+    case SECTION_HANDS:
+      parse_player_section_entry(app, line, n,
+          &app->parsing.num_hands_entries,
+          &app->parsing.hands_expected_key,
+          &app->parsing.hands_wrong_key,
+          parse_hand_line);
+      break;
+    case SECTION_KNOWN:
+      parse_known_line(app, line, n);
+      break;
+    default:
+      break;
+  }
+}
+
+// Initialization
+// --------------
+
+/**
+ * Initializes the game state to default values
+ *
+ * @param game  The game state to initialize
+ */
+void init_game_state(struct GameState *game) {
+  game->current = 0;
+  game->turn.num_actions = 0;
+  for (int p = 0; p < 3; p++) {
+    game->players[p].num_trios = 0;
+    game->players[p].hand_size = 0;
+    game->players[p].known_lowest = 0;
+    game->players[p].known_highest = 0;
+  }
+}
+
+/**
+ * Initializes the parsing state to default values
+ *
+ * @param parsing  The parsing state to initialize
+ */
+void init_parsing_state(struct ParsingState *parsing) {
+  for (int f = 0; f < FIELD_COUNT; f++) {
+    parsing->seen_fields[f] = 0;
+  }
+  parsing->num_players_entries = 0;
+  parsing->num_trios_entries = 0;
+  parsing->num_hands_entries = 0;
+  parsing->num_board_values = 0;
+  parsing->num_board_state_values = 0;
+  parsing->players_expected_key = 0;
+  parsing->players_wrong_key = 0;
+  parsing->trios_expected_key = 0;
+  parsing->trios_wrong_key = 0;
+  parsing->hands_expected_key = 0;
+  parsing->hands_wrong_key = 0;
+  for (int p = 0; p < 3; p++) {
+    parsing->known_lowest_count[p] = 0;
+    parsing->known_highest_count[p] = 0;
+  }
+}
+
+// Parsing
+// -------
+
+/**
+ * Processes a single line from stdin
+ *
+ * @param app      The app state to update
+ * @param section  The current section (updated when a header is detected)
+ * @param line     The line to process
+ * @param n        The player index counter
+ */
+void process_line(struct AppState *app, enum Section *section,
+                  char *line, int *n) {
+  if (line[0] == ' ') {
+    parse_section_line(app, *section, line, n);
+  } else if (strncmp(line, "current: ", 9) == 0) {
+    parse_current_line(&app->game, line);
+    app->parsing.seen_fields[FIELD_CURRENT]++;
+  } else if (strncmp(line, "board_state: ", 13) == 0) {
+    parse_board_state_line(app, line);
+    app->parsing.seen_fields[FIELD_BOARD_STATE]++;
+  } else if (strncmp(line, "board: ", 7) == 0) {
+    parse_board_line(app, line);
+    app->parsing.seen_fields[FIELD_BOARD]++;
+  } else {
+    *section = detect_section(line);
+    switch (*section) {
+      case SECTION_PLAYERS:
+        app->parsing.seen_fields[FIELD_PLAYERS]++; break;
+      case SECTION_TURN:
+        app->parsing.seen_fields[FIELD_TURN]++;    break;
+      case SECTION_KNOWN:
+        app->parsing.seen_fields[FIELD_KNOWN]++;   break;
+      case SECTION_TRIOS:
+        app->parsing.seen_fields[FIELD_TRIOS]++;   break;
+      case SECTION_HANDS:
+        app->parsing.seen_fields[FIELD_HANDS]++;   break;
+      default: break;
+    }
+    *n = 0;
+  }
+}
+
+/**
+ * Reads the app state from stdin
+ *
+ * @param app  The app state to populate
+ */
+void read_game_state(struct AppState *app) {
   char line[MAX_LINE];
   enum Section section = SECTION_NONE;
   int n = 0;
-  state->current = 0;
-  state->turn.num_actions = 0;
-  for (int p = 0; p < 3; p++) {
-    state->players[p].num_trios = 0;
-    state->players[p].hand_size = 0;
-    state->players[p].known_lowest = 0;
-    state->players[p].known_highest = 0;
-  }
+  init_game_state(&app->game);
+  init_parsing_state(&app->parsing);
   while (fgets(line, sizeof(line), stdin)) {
-    if (line[0] == ' ') {
-      parse_section_line(state, section, line, &n);
-    } else if (strncmp(line, "current: ", 9) == 0) {
-      parse_current_line(state, line);
-    } else if (strncmp(line, "board_state: ", 13) == 0) {
-      parse_board_state_line(state, line);
-    } else if (strncmp(line, "board: ", 7) == 0) {
-      parse_board_line(state, line);
-    } else {
-      section = detect_section(line);
-      n = 0;
-    }
+    process_line(app, &section, line, &n);
   }
 }
 
@@ -423,16 +612,13 @@ void print_known(const struct PlayerState *player) {
   }
 }
 
-// Help
-// ----
-
 /**
  * Prints the help message
  */
 void print_help(void) {
   printf("Usage: trio [<subcommand>]\n");
   printf("\n");
-  printf("Reads a .trio file on stdin and prints the result on stdout.\n");
+  printf("Reads a game state from stdin and prints the result on stdout.\n");
   printf("If no subcommand is provided, this help is printed.\n");
   printf("\n");
   printf("Subcommands:\n");
@@ -444,98 +630,557 @@ void print_help(void) {
   printf("  winner       print the winner\n");
   printf("  turn         print the current turn actions\n");
   printf("  known        print the known cards per player\n");
+  printf("  validate     validate the game state from stdin\n");
   printf("  hand <a|b|c> print the hand of a player\n");
   printf("  help         print this help\n");
+}
+
+// Validation
+// ----------
+
+/**
+ * Validates that all board_state values are '?', 'K', or '_'
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_board_state_values(const struct GameState *game) {
+  for (int c = 0; c < 9; c++) {
+    char s = game->board.state[c];
+    if (s != '?' && s != 'K' && s != '_') {
+      fprintf(stderr, "error: invalid board_state value '%c'\n", s);
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Validates that all board card values are between 1 and 12
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_board_values(const struct GameState *game) {
+  for (int c = 0; c < 9; c++) {
+    int v = game->board.cards[c];
+    if (game->board.state[c] != '_' && (v < 1 || v > 12)) {
+      fprintf(stderr, "error: invalid board value %d\n", v);
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Validates that all trios values are between 1 and 12
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_trios_values(const struct GameState *game) {
+  for (int p = 0; p < 3; p++) {
+    for (int t = 0; t < game->players[p].num_trios; t++) {
+      int v = game->players[p].trios[t];
+      if (v < 1 || v > 12) {
+        fprintf(stderr, "error: invalid trios value %d\n", v);
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
+/**
+ * Validates that all known lowest/highest values are between 0 and 2
+ * and do not exceed the player's hand size
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_known_values(const struct GameState *game) {
+  int result = 0;
+  for (int p = 0; p < 3; p++) {
+    int lo = game->players[p].known_lowest;
+    int hi = game->players[p].known_highest;
+    int sz = game->players[p].hand_size;
+    if (lo < 0 || lo > 2) {
+      fprintf(stderr, "error: invalid known lowest value %d\n", lo);
+      result = 1;
+    } else if (lo > sz) {
+      fprintf(stderr,
+              "error: known_lowest of player '%c' (%d) exceeds hand size (%d)\n",
+              'a' + p, lo, sz);
+      result = 1;
+    }
+    if (hi < 0 || hi > 2) {
+      fprintf(stderr, "error: invalid known highest value %d\n", hi);
+      result = 1;
+    } else if (hi > sz) {
+      fprintf(stderr,
+              "error: known_highest of player '%c' (%d) exceeds hand size (%d)\n",
+              'a' + p, hi, sz);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
+ * Validates that all hand card values are between 1 and 12
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_hand_values(const struct GameState *game) {
+  for (int p = 0; p < 3; p++) {
+    for (int c = 0; c < game->players[p].hand_size; c++) {
+      int v = game->players[p].hand[c];
+      if (v < 1 || v > 12) {
+        fprintf(stderr, "error: invalid hand value %d\n", v);
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
+/**
+ * Validates the value types of all fields
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_value_types(const struct GameState *game) {
+  int result = 0;
+  result |= validate_board_state_values(game);
+  result |= validate_board_values(game);
+  result |= validate_trios_values(game);
+  result |= validate_hand_values(game);
+  result |= validate_known_values(game);
+  return result;
+}
+
+/**
+ * Returns 1 if the turn action string is valid, 0 otherwise
+ *
+ * @param action  The action string to check
+ */
+int is_valid_turn_action(const char *action) {
+  if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ') {
+    return strcmp(action + 2, "lowest") == 0
+        || strcmp(action + 2, "highest") == 0;
+  }
+  if (strncmp(action, "board ", 6) == 0) {
+    int pos = action[6] - '0';
+    return action[7] == '\0' && pos >= 1 && pos <= 9;
+  }
+  return 0;
+}
+
+/**
+ * Validates the format of each turn action
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_turn_actions(const struct GameState *game) {
+  int result = 0;
+  for (int a = 0; a < game->turn.num_actions; a++) {
+    if (!is_valid_turn_action(game->turn.actions[a])) {
+      fprintf(stderr, "error: invalid turn action '%s'\n",
+              game->turn.actions[a]);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
+ * Validates the structure of the known section
+ *
+ * @param parsing  The parsing state to validate
+ * @return         0 if valid, 1 otherwise
+ */
+int validate_known_structure(const struct ParsingState *parsing) {
+  int result = 0;
+  for (int p = 0; p < 3; p++) {
+    if (parsing->known_lowest_count[p] == 0) {
+      fprintf(stderr,
+              "error: missing 'lowest' for player '%c' in known section\n",
+              'a' + p);
+      result = 1;
+    } else if (parsing->known_lowest_count[p] > 1) {
+      fprintf(stderr,
+              "error: duplicate 'lowest' for player '%c' in known section\n",
+              'a' + p);
+      result = 1;
+    }
+    if (parsing->known_highest_count[p] == 0) {
+      fprintf(stderr,
+              "error: missing 'highest' for player '%c' in known section\n",
+              'a' + p);
+      result = 1;
+    } else if (parsing->known_highest_count[p] > 1) {
+      fprintf(stderr,
+              "error: duplicate 'highest' for player '%c' in known section\n",
+              'a' + p);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
+ * Validates that all mandatory fields are present and not duplicated
+ *
+ * @param parsing  The parsing state to validate
+ * @return         0 if valid, 1 otherwise
+ */
+int validate_fields(const struct ParsingState *parsing) {
+  int result = 0;
+  static const char *field_names[] = {
+    "players", "current", "turn", "board_state",
+    "known", "trios", "board", "hands"
+  };
+  static const char *field_types[] = {
+    "section", "key", "section", "key",
+    "section", "section", "key", "section"
+  };
+  for (int f = 0; f < FIELD_COUNT; f++) {
+    if (parsing->seen_fields[f] == 0) {
+      fprintf(stderr, "error: missing %s '%s'\n",
+              field_types[f], field_names[f]);
+      result = 1;
+    } else if (parsing->seen_fields[f] > 1) {
+      fprintf(stderr, "error: duplicate %s '%s'\n",
+              field_types[f], field_names[f]);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
+ * Validates that all player names are non-empty
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_player_names(const struct GameState *game) {
+  int result = 0;
+  for (int p = 0; p < 3; p++) {
+    if (game->players[p].name[0] == '\0') {
+      fprintf(stderr, "error: player '%c' has an empty name\n", 'a' + p);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
+ * Validates that section entries use the correct player keys
+ *
+ * @param parsing  The parsing state to validate
+ * @return         0 if valid, 1 otherwise
+ */
+int validate_section_keys(const struct ParsingState *parsing) {
+  int result = 0;
+  if (parsing->players_wrong_key) {
+    fprintf(stderr,
+            "error: expected key '%c' in players section, got '%c'\n",
+            parsing->players_expected_key, parsing->players_wrong_key);
+    result = 1;
+  }
+  if (parsing->trios_wrong_key) {
+    fprintf(stderr,
+            "error: expected key '%c' in trios section, got '%c'\n",
+            parsing->trios_expected_key, parsing->trios_wrong_key);
+    result = 1;
+  }
+  if (parsing->hands_wrong_key) {
+    fprintf(stderr,
+            "error: expected key '%c' in hands section, got '%c'\n",
+            parsing->hands_expected_key, parsing->hands_wrong_key);
+    result = 1;
+  }
+  return result;
+}
+
+/**
+ * Validates that all sections have the correct number of entries
+ *
+ * @param parsing  The parsing state to validate
+ * @return         0 if valid, 1 otherwise
+ */
+int validate_entry_counts(const struct ParsingState *parsing) {
+  int result = 0;
+  if (parsing->num_players_entries != 3) {
+    fprintf(stderr, "error: players section must have exactly 3 entries\n");
+    result = 1;
+  }
+  if (parsing->num_trios_entries != 3) {
+    fprintf(stderr, "error: trios section must have exactly 3 entries\n");
+    result = 1;
+  }
+  if (parsing->num_hands_entries != 3) {
+    fprintf(stderr, "error: hands section must have exactly 3 entries\n");
+    result = 1;
+  }
+  if (parsing->num_board_values != 9) {
+    fprintf(stderr, "error: board must have exactly 9 values\n");
+    result = 1;
+  }
+  if (parsing->num_board_state_values != 9) {
+    fprintf(stderr, "error: board_state must have exactly 9 values\n");
+    result = 1;
+  }
+  return result;
+}
+
+/**
+ * Validates that the current player key is valid
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_current(const struct GameState *game) {
+  if (game->current < 0 || game->current > 2) {
+    fprintf(stderr, "error: invalid current player key '%c'\n",
+            'a' + game->current);
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Validates that each card value 1-12 appears exactly 3 times across
+ * hands, active board positions, and completed trios
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_card_counts(const struct GameState *game) {
+  int result = 0;
+  for (int v = 1; v <= 12; v++) {
+    int count = 0;
+    for (int p = 0; p < 3; p++) {
+      for (int c = 0; c < game->players[p].hand_size; c++) {
+        if (game->players[p].hand[c] == v) count++;
+      }
+    }
+    for (int c = 0; c < 9; c++) {
+      if (game->board.state[c] != '_' && game->board.cards[c] == v)
+        count++;
+    }
+    for (int p = 0; p < 3; p++) {
+      for (int t = 0; t < game->players[p].num_trios; t++) {
+        if (game->players[p].trios[t] == v) count += 3;
+      }
+    }
+    if (count != 3) {
+      fprintf(stderr,
+              "error: value %d appears %d times (expected 3)\n", v, count);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
+ * Validates the app state and prints errors on stderr
+ *
+ * @param app  The app state to validate
+ * @return     0 if valid, 1 otherwise
+ */
+int validate_game_state(const struct AppState *app) {
+  int result = 0;
+  result |= validate_fields(&app->parsing);
+  result |= validate_player_names(&app->game);
+  result |= validate_entry_counts(&app->parsing);
+  result |= validate_section_keys(&app->parsing);
+  result |= validate_known_structure(&app->parsing);
+  result |= validate_value_types(&app->game);
+  result |= validate_turn_actions(&app->game);
+  result |= validate_current(&app->game);
+  result |= validate_card_counts(&app->game);
+  return result;
 }
 
 // Subcommands
 // -----------
 
 /**
+ * Runs the validate subcommand
+ *
+ * @return  0 if valid, 1 otherwise
+ */
+int run_validate(void) {
+  struct AppState app;
+  read_game_state(&app);
+  int result = validate_game_state(&app);
+  if (result == 0) {
+    printf("valid\n");
+  }
+  return result;
+}
+
+/**
  * Runs the known subcommand
  */
 void run_known(void) {
-  struct GameState state;
-  read_game_state(&state);
+  struct AppState app;
+  read_game_state(&app);
   for (int p = 0; p < 3; p++)
-    print_known(&state.players[p]);
+    print_known(&app.game.players[p]);
 }
 
 /**
  * Runs the hand subcommand
  *
- * @param argv  The arguments (argv[2] is the player key)
+ * @param key  The player key
  */
-void run_hand(char *argv[]) {
-  struct GameState state;
-  read_game_state(&state);
-  print_hand(&state.players[argv[2][0] - 'a']);
+void run_hand(char key) {
+  struct AppState app;
+  read_game_state(&app);
+  print_hand(&app.game.players[key - 'a']);
 }
 
 /**
  * Runs the winner subcommand
  */
 void run_winner(void) {
-  struct GameState state;
-  read_game_state(&state);
-  print_winner(&state);
+  struct AppState app;
+  read_game_state(&app);
+  print_winner(&app.game);
 }
 
 /**
  * Runs the score subcommand
  */
 void run_score(void) {
-  struct GameState state;
-  read_game_state(&state);
+  struct AppState app;
+  read_game_state(&app);
   for (int p = 0; p < 3; p++)
-    print_score(&state.players[p]);
+    print_score(&app.game.players[p]);
 }
 
 /**
  * Runs the board subcommand
  */
 void run_board(void) {
-  struct GameState state;
-  read_game_state(&state);
-  print_board(&state.board);
+  struct AppState app;
+  read_game_state(&app);
+  print_board(&app.game.board);
 }
 
 /**
  * Runs the players subcommand
  */
 void run_players(void) {
-  struct GameState state;
-  read_game_state(&state);
+  struct AppState app;
+  read_game_state(&app);
   for (int p = 0; p < 3; p++)
-    print_player(&state.players[p]);
+    print_player(&app.game.players[p]);
 }
 
 /**
  * Runs the current subcommand
  */
 void run_current(void) {
-  struct GameState state;
-  read_game_state(&state);
-  print_current(&state.players[state.current]);
+  struct AppState app;
+  read_game_state(&app);
+  print_current(&app.game.players[app.game.current]);
 }
 
 /**
  * Runs the turn subcommand
  */
 void run_turn(void) {
-  struct GameState state;
-  read_game_state(&state);
-  print_turn(&state);
+  struct AppState app;
+  read_game_state(&app);
+  print_turn(&app.game);
 }
 
 /**
  * Runs the trios subcommand
  */
 void run_trios(void) {
-  struct GameState state;
-  read_game_state(&state);
+  struct AppState app;
+  read_game_state(&app);
   for (int p = 0; p < 3; p++)
-    print_trio(&state.players[p]);
+    print_trio(&app.game.players[p]);
+}
+
+// CLI
+// ---
+
+/**
+ * Validates the command-line arguments
+ *
+ * @param argc  The number of arguments
+ * @param argv  The arguments
+ * @return      0 if valid, 1 otherwise
+ */
+int check_args(int argc, char *argv[]) {
+  if (argc == 1 || strcmp(argv[1], "help") == 0) {
+    if (argc > 2) {
+      fprintf(stderr, "error: too many arguments\n");
+      return 1;
+    }
+  } else if (strcmp(argv[1], "hand") == 0) {
+    if (argc < 3) {
+      fprintf(stderr, "error: missing player key\n");
+      return 1;
+    } else if (argc > 3) {
+      fprintf(stderr, "error: too many arguments\n");
+      return 1;
+    } else if (argv[2][0] < 'a' || argv[2][0] > 'c' || argv[2][1] != '\0') {
+      fprintf(stderr, "error: invalid player key '%s'\n", argv[2]);
+      return 1;
+    }
+  } else if (argc > 2) {
+    fprintf(stderr, "error: too many arguments\n");
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Dispatches the subcommand to the appropriate run function
+ *
+ * @param argc  The number of arguments
+ * @param argv  The arguments
+ * @return      0 on success, 1 otherwise
+ */
+int dispatch(int argc, char *argv[]) {
+  if (argc == 1 || strcmp(argv[1], "help") == 0) {
+    print_help();
+  } else if (strcmp(argv[1], "players") == 0) {
+    run_players();
+  } else if (strcmp(argv[1], "current") == 0) {
+    run_current();
+  } else if (strcmp(argv[1], "trios") == 0) {
+    run_trios();
+  } else if (strcmp(argv[1], "turn") == 0) {
+    run_turn();
+  } else if (strcmp(argv[1], "board") == 0) {
+    run_board();
+  } else if (strcmp(argv[1], "score") == 0) {
+    run_score();
+  } else if (strcmp(argv[1], "winner") == 0) {
+    run_winner();
+  } else if (strcmp(argv[1], "known") == 0) {
+    run_known();
+  } else if (strcmp(argv[1], "hand") == 0) {
+    run_hand(argv[2][0]);
+  } else if (strcmp(argv[1], "validate") == 0) {
+    return run_validate();
+  } else {
+    fprintf(stderr, "error: unknown subcommand '%s'\n", argv[1]);
+    return 1;
+  }
+  return 0;
 }
 
 // Main
@@ -548,25 +1193,6 @@ void run_trios(void) {
  * @param argv  The arguments
  */
 int main(int argc, char *argv[]) {
-  if (argc > 1 && strcmp(argv[1], "players") == 0)
-    run_players();
-  else if (argc > 1 && strcmp(argv[1], "current") == 0)
-    run_current();
-  else if (argc > 1 && strcmp(argv[1], "trios") == 0)
-    run_trios();
-  else if (argc > 1 && strcmp(argv[1], "turn") == 0)
-    run_turn();
-  else if (argc > 1 && strcmp(argv[1], "board") == 0)
-    run_board();
-  else if (argc > 1 && strcmp(argv[1], "score") == 0)
-    run_score();
-  else if (argc > 1 && strcmp(argv[1], "winner") == 0)
-    run_winner();
-  else if (argc > 2 && strcmp(argv[1], "hand") == 0)
-    run_hand(argv);
-  else if (argc > 1 && strcmp(argv[1], "known") == 0)
-    run_known();
-  else
-    print_help();
-  return 0;
+  if (check_args(argc, argv) != 0) return 1;
+  return dispatch(argc, argv);
 }
