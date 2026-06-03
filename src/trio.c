@@ -1,6 +1,572 @@
 #include <stdio.h>
+#include <string.h>
 
-int main(void) {
-  printf("Trio\n");
+// Constants
+// ---------
+
+// The maximum length of a line read on stdin
+#define MAX_LINE 50
+// The maximum length of a player's name
+#define MAX_PLAYER_NAME 30
+
+// Types
+// -----
+
+// The current section being parsed
+enum Section {
+  // No section, or an unrecognized section
+  SECTION_NONE,
+  // The players section
+  SECTION_PLAYERS,
+  // The trios section
+  SECTION_TRIOS,
+  // The turn section
+  SECTION_TURN,
+  // The hands section
+  SECTION_HANDS,
+  // The known section
+  SECTION_KNOWN
+};
+
+// The state of a single player
+struct PlayerState {
+  // The player's name
+  char name[MAX_PLAYER_NAME + 1];
+  // The number of trios collected
+  int num_trios;
+  // The values of collected trios
+  int trios[3];
+  // The number of cards in hand
+  int hand_size;
+  // The cards in hand
+  int hand[9];
+  // The number of known lowest cards
+  int known_lowest;
+  // The number of known highest cards
+  int known_highest;
+};
+
+// The state of the board
+struct BoardState {
+  // The card values on the board
+  int cards[9];
+  // The state of each position ('?', '_', or 'K')
+  char state[9];
+};
+
+// The state of the current turn
+struct TurnState {
+  // The number of actions taken this turn
+  int num_actions;
+  // The actions taken this turn
+  char actions[2][MAX_LINE];
+};
+
+// The game state
+struct GameState {
+  // The player states
+  struct PlayerState players[3];
+  // The index of the current player
+  int current;
+  // The board state
+  struct BoardState board;
+  // The current turn state
+  struct TurnState turn;
+};
+
+// Parsing
+// -------
+
+/**
+ * Parses a player line and stores the player's name in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse
+ * @param n      The index of the player
+ */
+void parse_player_line(struct GameState *state, char *line, int n) {
+  char *name = line + 5;
+  int len = strlen(name);
+  if (len > 0 && name[len - 1] == '\n')
+    name[len - 1] = '\0';
+  strncpy(state->players[n].name, name, MAX_PLAYER_NAME);
+  state->players[n].name[MAX_PLAYER_NAME] = '\0';
+}
+
+/**
+ * Parses a current line and stores the current player index in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse
+ */
+void parse_current_line(struct GameState *state, const char *line) {
+  state->current = line[9] - 'a';
+}
+
+/**
+ * Parses a turn action line and stores it in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse (e.g. "  - a lowest\n")
+ */
+void parse_turn_line(struct GameState *state, char *line) {
+  char *action = line + 4;
+  int len = strlen(action);
+  if (len > 0 && action[len - 1] == '\n') action[len - 1] = '\0';
+  int i = state->turn.num_actions;
+  strncpy(state->turn.actions[i], action, MAX_LINE - 1);
+  state->turn.actions[i][MAX_LINE - 1] = '\0';
+  state->turn.num_actions++;
+}
+
+/**
+ * Parses a trios line and stores the trio values in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse
+ * @param n      The index of the player
+ */
+void parse_trios_line(struct GameState *state, const char *line, int n) {
+  state->players[n].num_trios = 0;
+  const char *p = line + 5;
+  int value;
+  while (sscanf(p, "%d", &value) == 1) {
+    state->players[n].trios[state->players[n].num_trios++] = value;
+    while (*p == ' ') p++;
+    while (*p >= '0' && *p <= '9') p++;
+  }
+}
+
+/**
+ * Parses the board line and stores the card values in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse (e.g. "board: 8 3 2 6 9 4 5 10 7\n")
+ */
+void parse_board_line(struct GameState *state, const char *line) {
+  const char *p = line + 7;
+  int consumed;
+  for (int c = 0; c < 9; c++) {
+    sscanf(p, " %d%n", &state->board.cards[c], &consumed);
+    p += consumed;
+  }
+}
+
+/**
+ * Parses the board_state line and stores the states in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse (e.g. "board_state: ? ? _ ? ? K ? ? ?\n")
+ */
+void parse_board_state_line(struct GameState *state, const char *line) {
+  const char *p = line + 13;
+  for (int c = 0; c < 9; c++) {
+    p += strspn(p, " ");
+    state->board.state[c] = *p;
+    p++;
+  }
+}
+
+/**
+ * Parses a hand line and stores the card values in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse (e.g. "  a: 1 1 2 4 6 7 9 11 12\n")
+ * @param n      The index of the player
+ */
+void parse_hand_line(struct GameState *state, const char *line, int n) {
+  state->players[n].hand_size = 0;
+  const char *p = line + 5;
+  int value, consumed;
+  while (sscanf(p, " %d%n", &value, &consumed) == 1) {
+    state->players[n].hand[state->players[n].hand_size++] = value;
+    p += consumed;
+  }
+}
+
+/**
+ * Parses a known section line and stores the known counts in the game state
+ *
+ * @param state  The game state to update
+ * @param line   The line to parse
+ * @param n      The current player index (updated when a player key is found)
+ */
+void parse_known_line(struct GameState *state, const char *line, int *n) {
+  if (line[2] >= 'a' && line[2] <= 'c' && line[3] == ':') {
+    *n = line[2] - 'a';
+  } else if (strncmp(line + 4, "lowest: ", 8) == 0) {
+    state->players[*n].known_lowest = line[12] - '0';
+  } else if (strncmp(line + 4, "highest: ", 9) == 0) {
+    state->players[*n].known_highest = line[13] - '0';
+  }
+}
+
+/**
+ * Detects the section header in a line
+ *
+ * @param line  The line to check
+ * @return      The section, or SECTION_NONE if not a header
+ */
+enum Section detect_section(const char *line) {
+  if (strncmp(line, "players:", 8) == 0) return SECTION_PLAYERS;
+  if (strncmp(line, "trios:", 6) == 0)   return SECTION_TRIOS;
+  if (strncmp(line, "turn:", 5) == 0)    return SECTION_TURN;
+  if (strncmp(line, "hands:", 6) == 0)   return SECTION_HANDS;
+  if (strncmp(line, "known:", 6) == 0)   return SECTION_KNOWN;
+  return SECTION_NONE;
+}
+
+/**
+ * Parses an indented line within a section
+ *
+ * @param state    The game state to update
+ * @param section  The current section
+ * @param line     The line to parse
+ * @param n        The player index counter (incremented for players/trios/hands)
+ */
+void parse_section_line(struct GameState *state, enum Section section,
+                        char *line, int *n) {
+  switch (section) {
+    case SECTION_PLAYERS: parse_player_line(state, line, (*n)++); break;
+    case SECTION_TRIOS:   parse_trios_line(state, line, (*n)++);  break;
+    case SECTION_TURN:    parse_turn_line(state, line);           break;
+    case SECTION_HANDS:   parse_hand_line(state, line, (*n)++);   break;
+    case SECTION_KNOWN:   parse_known_line(state, line, n);       break;
+    default:                                                      break;
+  }
+}
+
+/**
+ * Reads the game state from stdin
+ *
+ * @param state  The game state to populate
+ */
+void read_game_state(struct GameState *state) {
+  char line[MAX_LINE];
+  enum Section section = SECTION_NONE;
+  int n = 0;
+  state->current = 0;
+  state->turn.num_actions = 0;
+  for (int p = 0; p < 3; p++) {
+    state->players[p].num_trios = 0;
+    state->players[p].hand_size = 0;
+    state->players[p].known_lowest = 0;
+    state->players[p].known_highest = 0;
+  }
+  while (fgets(line, sizeof(line), stdin)) {
+    if (line[0] == ' ') {
+      parse_section_line(state, section, line, &n);
+    } else if (strncmp(line, "current: ", 9) == 0) {
+      parse_current_line(state, line);
+    } else if (strncmp(line, "board_state: ", 13) == 0) {
+      parse_board_state_line(state, line);
+    } else if (strncmp(line, "board: ", 7) == 0) {
+      parse_board_line(state, line);
+    } else {
+      section = detect_section(line);
+      n = 0;
+    }
+  }
+}
+
+// Printing
+// --------
+
+/**
+ * Prints a single player's name
+ *
+ * @param player  The player state to print from
+ */
+void print_player(const struct PlayerState *player) {
+  printf("%s\n", player->name);
+}
+
+/**
+ * Prints the name of the current player
+ *
+ * @param player  The current player state
+ */
+void print_current(const struct PlayerState *player) {
+  printf("%s\n", player->name);
+}
+
+/**
+ * Prints the trios of a single player
+ *
+ * @param player  The player state to print from
+ */
+void print_trio(const struct PlayerState *player) {
+  if (player->num_trios == 0) {
+    printf("%s: none\n", player->name);
+  } else {
+    printf("%s:", player->name);
+    for (int t = 0; t < player->num_trios; t++)
+      printf(" %d", player->trios[t]);
+    printf("\n");
+  }
+}
+
+/**
+ * Prints the actions taken in the current turn
+ *
+ * @param state  The game state to print from
+ */
+void print_turn(const struct GameState *state) {
+  if (state->turn.num_actions == 0) {
+    printf("none\n");
+  } else {
+    for (int a = 0; a < state->turn.num_actions; a++) {
+      const char *action = state->turn.actions[a];
+      if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ')
+        printf("%s's %s\n", state->players[action[0] - 'a'].name, action + 2);
+      else
+        printf("%s\n", action);
+    }
+  }
+}
+
+/**
+ * Prints the score of a single player
+ *
+ * @param player  The player state to print from
+ */
+void print_score(const struct PlayerState *player) {
+  printf("%s: %d\n", player->name, player->num_trios);
+}
+
+/**
+ * Prints the winner, or "none" if no trios have been collected yet
+ *
+ * @param state  The game state to print from
+ */
+void print_winner(const struct GameState *state) {
+  int best = 0;
+  for (int p = 1; p < 3; p++)
+    if (state->players[p].num_trios > state->players[best].num_trios)
+      best = p;
+  if (state->players[best].num_trios == 0)
+    printf("none\n");
+  else
+    printf("%s\n", state->players[best].name);
+}
+
+/**
+ * Prints the public view of the board
+ *
+ * @param board  The board state to print from
+ */
+void print_board(const struct BoardState *board) {
+  for (int c = 0; c < 9; c++) {
+    if (c > 0) printf(" ");
+    if (board->state[c] == 'K')
+      printf("%d", board->cards[c]);
+    else
+      printf("%c", board->state[c]);
+  }
+  printf("\n");
+}
+
+/**
+ * Prints the hand of a single player
+ *
+ * @param player  The player state to print from
+ */
+void print_hand(const struct PlayerState *player) {
+  for (int c = 0; c < player->hand_size; c++) {
+    if (c > 0) printf(" ");
+    printf("%d", player->hand[c]);
+  }
+  printf("\n");
+}
+
+/**
+ * Prints the known lowest or highest cards of a player
+ *
+ * @param player  The player state to print from
+ * @param label   "lowest" or "highest"
+ * @param count   The number of known cards
+ * @param start   The starting index in the hand
+ */
+void print_known_cards(const struct PlayerState *player, const char *label,
+                       int count, int start) {
+  if (count == 1) {
+    printf("%s card is %d", label, player->hand[start]);
+  } else {
+    printf("%s cards are", label);
+    for (int c = 0; c < count; c++)
+      printf(" %d", player->hand[start + c]);
+  }
+}
+
+/**
+ * Prints the publicly known cards of a single player
+ *
+ * @param player  The player state to print from
+ */
+void print_known(const struct PlayerState *player) {
+  int lo = player->known_lowest;
+  int hi = player->known_highest;
+  printf("%s: ", player->name);
+  if (lo == 0 && hi == 0) {
+    printf("no known card\n");
+  } else if (lo > 0 && hi == 0) {
+    print_known_cards(player, "lowest", lo, 0);
+    printf("\n");
+  } else if (lo == 0 && hi > 0) {
+    print_known_cards(player, "highest", hi, player->hand_size - hi);
+    printf("\n");
+  } else {
+    print_known_cards(player, "lowest", lo, 0);
+    printf(", ");
+    print_known_cards(player, "highest", hi, player->hand_size - hi);
+    printf("\n");
+  }
+}
+
+// Help
+// ----
+
+/**
+ * Prints the help message
+ */
+void print_help(void) {
+  printf("Usage: trio [<subcommand>]\n");
+  printf("\n");
+  printf("Reads a .trio file on stdin and prints the result on stdout.\n");
+  printf("If no subcommand is provided, this help is printed.\n");
+  printf("\n");
+  printf("Subcommands:\n");
+  printf("  players      print the players\n");
+  printf("  current      print the current player\n");
+  printf("  board        print the board\n");
+  printf("  trios        print the collected trios\n");
+  printf("  score        print the scores\n");
+  printf("  winner       print the winner\n");
+  printf("  turn         print the current turn actions\n");
+  printf("  known        print the known cards per player\n");
+  printf("  hand <a|b|c> print the hand of a player\n");
+  printf("  help         print this help\n");
+}
+
+// Subcommands
+// -----------
+
+/**
+ * Runs the known subcommand
+ */
+void run_known(void) {
+  struct GameState state;
+  read_game_state(&state);
+  for (int p = 0; p < 3; p++)
+    print_known(&state.players[p]);
+}
+
+/**
+ * Runs the hand subcommand
+ *
+ * @param argv  The arguments (argv[2] is the player key)
+ */
+void run_hand(char *argv[]) {
+  struct GameState state;
+  read_game_state(&state);
+  print_hand(&state.players[argv[2][0] - 'a']);
+}
+
+/**
+ * Runs the winner subcommand
+ */
+void run_winner(void) {
+  struct GameState state;
+  read_game_state(&state);
+  print_winner(&state);
+}
+
+/**
+ * Runs the score subcommand
+ */
+void run_score(void) {
+  struct GameState state;
+  read_game_state(&state);
+  for (int p = 0; p < 3; p++)
+    print_score(&state.players[p]);
+}
+
+/**
+ * Runs the board subcommand
+ */
+void run_board(void) {
+  struct GameState state;
+  read_game_state(&state);
+  print_board(&state.board);
+}
+
+/**
+ * Runs the players subcommand
+ */
+void run_players(void) {
+  struct GameState state;
+  read_game_state(&state);
+  for (int p = 0; p < 3; p++)
+    print_player(&state.players[p]);
+}
+
+/**
+ * Runs the current subcommand
+ */
+void run_current(void) {
+  struct GameState state;
+  read_game_state(&state);
+  print_current(&state.players[state.current]);
+}
+
+/**
+ * Runs the turn subcommand
+ */
+void run_turn(void) {
+  struct GameState state;
+  read_game_state(&state);
+  print_turn(&state);
+}
+
+/**
+ * Runs the trios subcommand
+ */
+void run_trios(void) {
+  struct GameState state;
+  read_game_state(&state);
+  for (int p = 0; p < 3; p++)
+    print_trio(&state.players[p]);
+}
+
+// Main
+// ----
+
+/**
+ * Main function
+ *
+ * @param argc  The number of arguments
+ * @param argv  The arguments
+ */
+int main(int argc, char *argv[]) {
+  if (argc > 1 && strcmp(argv[1], "players") == 0)
+    run_players();
+  else if (argc > 1 && strcmp(argv[1], "current") == 0)
+    run_current();
+  else if (argc > 1 && strcmp(argv[1], "trios") == 0)
+    run_trios();
+  else if (argc > 1 && strcmp(argv[1], "turn") == 0)
+    run_turn();
+  else if (argc > 1 && strcmp(argv[1], "board") == 0)
+    run_board();
+  else if (argc > 1 && strcmp(argv[1], "score") == 0)
+    run_score();
+  else if (argc > 1 && strcmp(argv[1], "winner") == 0)
+    run_winner();
+  else if (argc > 2 && strcmp(argv[1], "hand") == 0)
+    run_hand(argv);
+  else if (argc > 1 && strcmp(argv[1], "known") == 0)
+    run_known();
+  else
+    print_help();
   return 0;
 }

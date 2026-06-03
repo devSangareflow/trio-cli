@@ -3,6 +3,8 @@ players:
   b: Bob
   c: Charlie
 current: c
+turn:
+  - a lowest
 board_state: ? ? _ ? ? K ? ? ?
 known:
   a:

@@ -3,6 +3,7 @@ players:
   b: Bob
   c: Charlie
 current: a
+turn:
 trios:
   a:
   b:
