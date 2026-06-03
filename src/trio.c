@@ -585,6 +585,55 @@ void print_known(const struct PlayerState *player) {
 // ----------
 
 /**
+ * Validates the value types of all fields
+ *
+ * @param game  The game state to validate
+ * @return      0 if valid, 1 otherwise
+ */
+int validate_value_types(const struct GameState *game) {
+  int result = 0;
+  for (int c = 0; c < 9; c++) {
+    char s = game->board.state[c];
+    if (s != '?' && s != 'K' && s != '_') {
+      fprintf(stderr, "error: invalid board_state value '%c'\n", s);
+      result = 1;
+      break;
+    }
+  }
+  for (int c = 0; c < 9; c++) {
+    int v = game->board.cards[c];
+    if (game->board.state[c] != '_' && (v < 1 || v > 12)) {
+      fprintf(stderr, "error: invalid board value %d\n", v);
+      result = 1;
+      break;
+    }
+  }
+  for (int p = 0; p < 3; p++) {
+    for (int t = 0; t < game->players[p].num_trios; t++) {
+      int v = game->players[p].trios[t];
+      if (v < 1 || v > 12) {
+        fprintf(stderr, "error: invalid trios value %d\n", v);
+        result = 1;
+        break;
+      }
+    }
+  }
+  for (int p = 0; p < 3; p++) {
+    int lo = game->players[p].known_lowest;
+    int hi = game->players[p].known_highest;
+    if (lo < 0 || lo > 2) {
+      fprintf(stderr, "error: invalid known lowest value %d\n", lo);
+      result = 1;
+    }
+    if (hi < 0 || hi > 2) {
+      fprintf(stderr, "error: invalid known highest value %d\n", hi);
+      result = 1;
+    }
+  }
+  return result;
+}
+
+/**
  * Validates that all mandatory fields are present and not duplicated
  *
  * @param parsing  The parsing state to validate
@@ -718,6 +767,7 @@ int validate_game_state(const struct AppState *app) {
   result |= validate_player_names(&app->game);
   result |= validate_entry_counts(&app->parsing);
   result |= validate_section_keys(&app->parsing);
+  result |= validate_value_types(&app->game);
   result |= validate_current(&app->game);
   return result;
 }

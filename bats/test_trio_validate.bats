@@ -268,6 +268,36 @@ setup() {
 # Wrong values
 # ------------
 
+@test "trio validate detects invalid board_state value" {
+  run --separate-stderr $TRIO validate < $INVALID/board_state_invalid_value.invalid
+  assert_failure 1
+  assert_stderr --partial "error: invalid board_state value 'X'"
+}
+
+@test "trio validate detects invalid board value" {
+  run --separate-stderr $TRIO validate < $INVALID/board_invalid_value.invalid
+  assert_failure 1
+  assert_stderr --partial "error: invalid board value 13"
+}
+
+@test "trio validate detects invalid trios value" {
+  run --separate-stderr $TRIO validate < $INVALID/trios_invalid_value.invalid
+  assert_failure 1
+  assert_stderr --partial "error: invalid trios value 0"
+}
+
+@test "trio validate detects invalid known lowest value" {
+  run --separate-stderr $TRIO validate < $INVALID/known_lowest_invalid.invalid
+  assert_failure 1
+  assert_stderr --partial "error: invalid known lowest value 3"
+}
+
+@test "trio validate detects invalid known highest value" {
+  run --separate-stderr $TRIO validate < $INVALID/known_highest_invalid.invalid
+  assert_failure 1
+  assert_stderr --partial "error: invalid known highest value 3"
+}
+
 @test "trio validate detects invalid current player key" {
   run --separate-stderr $TRIO validate < $INVALID/current_invalid_key.invalid
   assert_failure 1
