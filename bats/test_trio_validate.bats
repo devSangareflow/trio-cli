@@ -349,6 +349,12 @@ setup() {
 # Wrong card counts
 # -----------------
 
+@test "trio validate detects known count exceeding hand size" {
+  run --separate-stderr $TRIO validate < $INVALID/known_exceeds_hand.invalid
+  assert_failure 1
+  assert_stderr --partial "error: known_lowest of player 'a' (2) exceeds hand size (1)"
+}
+
 @test "trio validate detects wrong card count" {
   run --separate-stderr $TRIO validate < $INVALID/card_count_wrong.invalid
   assert_failure 1

@@ -693,6 +693,7 @@ int validate_trios_values(const struct GameState *game) {
 
 /**
  * Validates that all known lowest/highest values are between 0 and 2
+ * and do not exceed the player's hand size
  *
  * @param game  The game state to validate
  * @return      0 if valid, 1 otherwise
@@ -702,12 +703,23 @@ int validate_known_values(const struct GameState *game) {
   for (int p = 0; p < 3; p++) {
     int lo = game->players[p].known_lowest;
     int hi = game->players[p].known_highest;
+    int sz = game->players[p].hand_size;
     if (lo < 0 || lo > 2) {
       fprintf(stderr, "error: invalid known lowest value %d\n", lo);
+      result = 1;
+    } else if (lo > sz) {
+      fprintf(stderr,
+              "error: known_lowest of player '%c' (%d) exceeds hand size (%d)\n",
+              'a' + p, lo, sz);
       result = 1;
     }
     if (hi < 0 || hi > 2) {
       fprintf(stderr, "error: invalid known highest value %d\n", hi);
+      result = 1;
+    } else if (hi > sz) {
+      fprintf(stderr,
+              "error: known_highest of player '%c' (%d) exceeds hand size (%d)\n",
+              'a' + p, hi, sz);
       result = 1;
     }
   }
