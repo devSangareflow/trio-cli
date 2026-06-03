@@ -423,6 +423,25 @@ void print_known(const struct PlayerState *player) {
   }
 }
 
+// Validation
+// ----------
+
+/**
+ * Validates the game state and prints errors on stderr
+ *
+ * @param state  The game state to validate
+ * @return       0 if valid, 1 otherwise
+ */
+int validate_game_state(const struct GameState *state) {
+  int result = 0;
+  if (state->current < 0 || state->current > 2) {
+    fprintf(stderr, "error: invalid current player key '%c'\n",
+            'a' + state->current);
+    result = 1;
+  }
+  return result;
+}
+
 // Help
 // ----
 
@@ -432,7 +451,7 @@ void print_known(const struct PlayerState *player) {
 void print_help(void) {
   printf("Usage: trio [<subcommand>]\n");
   printf("\n");
-  printf("Reads a .trio file on stdin and prints the result on stdout.\n");
+  printf("Reads a game state from stdin and prints the result on stdout.\n");
   printf("If no subcommand is provided, this help is printed.\n");
   printf("\n");
   printf("Subcommands:\n");
@@ -444,12 +463,28 @@ void print_help(void) {
   printf("  winner       print the winner\n");
   printf("  turn         print the current turn actions\n");
   printf("  known        print the known cards per player\n");
+  printf("  validate     validate the game state from stdin\n");
   printf("  hand <a|b|c> print the hand of a player\n");
   printf("  help         print this help\n");
 }
 
 // Subcommands
 // -----------
+
+/**
+ * Runs the validate subcommand
+ *
+ * @return  0 if valid, 1 otherwise
+ */
+int run_validate(void) {
+  struct GameState state;
+  read_game_state(&state);
+  int result = validate_game_state(&state);
+  if (result == 0) {
+    printf("valid\n");
+  }
+  return result;
+}
 
 /**
  * Runs the known subcommand
@@ -586,6 +621,8 @@ int main(int argc, char *argv[]) {
     run_winner();
   } else if (strcmp(argv[1], "known") == 0) {
     run_known();
+  } else if (strcmp(argv[1], "validate") == 0) {
+    return run_validate();
   } else {
     fprintf(stderr, "error: unknown subcommand '%s'\n", argv[1]);
     return 1;
