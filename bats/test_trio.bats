@@ -18,3 +18,13 @@ setup() {
   assert_line --index 1 'b: Bob'
   assert_line --index 2 'c: Charlie'
 }
+
+@test "trio current < examples/game01.trio prints the current player" {
+  run $TRIO current < $EXAMPLES/game01.trio
+  assert_output 'Alice'
+}
+
+@test "trio current < examples/game02.trio prints the current player" {
+  run $TRIO current < $EXAMPLES/game02.trio
+  assert_output 'Charlie'
+}
