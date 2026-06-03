@@ -108,6 +108,14 @@ struct ParsingState {
   int num_board_state_values;
 };
 
+// The application state (game state + parsing state)
+struct AppState {
+  // The game state
+  struct GameState game;
+  // The parsing state
+  struct ParsingState parsing;
+};
+
 // Parsing
 // -------
 
@@ -173,47 +181,42 @@ void parse_trios_line(struct GameState *state, const char *line, int n) {
 }
 
 /**
- * Parses the board line and stores the card values in the game state
+ * Parses the board line and stores the card values in the app state
  *
- * @param state    The game state to update
- * @param parsing  The parsing state to update
- * @param line     The line to parse
+ * @param app   The app state to update
+ * @param line  The line to parse
  */
-void parse_board_line(struct GameState *state,
-                      struct ParsingState *parsing,
-                      const char *line) {
+void parse_board_line(struct AppState *app, const char *line) {
   const char *p = line + 7;
   int consumed;
-  parsing->num_board_values = 0;
+  app->parsing.num_board_values = 0;
   for (int c = 0; c < 9; c++) {
-    if (sscanf(p, " %d%n", &state->board.cards[c], &consumed) != 1) break;
+    if (sscanf(p, " %d%n",
+               &app->game.board.cards[c], &consumed) != 1) break;
     p += consumed;
-    parsing->num_board_values++;
+    app->parsing.num_board_values++;
   }
-  if (sscanf(p, " %d", &(int){0}) == 1) parsing->num_board_values++;
+  if (sscanf(p, " %d", &(int){0}) == 1) app->parsing.num_board_values++;
 }
 
 /**
- * Parses the board_state line and stores the states in the game state
+ * Parses the board_state line and stores the states in the app state
  *
- * @param state    The game state to update
- * @param parsing  The parsing state to update
- * @param line     The line to parse
+ * @param app   The app state to update
+ * @param line  The line to parse
  */
-void parse_board_state_line(struct GameState *state,
-                            struct ParsingState *parsing,
-                            const char *line) {
+void parse_board_state_line(struct AppState *app, const char *line) {
   const char *p = line + 13;
-  parsing->num_board_state_values = 0;
+  app->parsing.num_board_state_values = 0;
   for (int c = 0; c < 9; c++) {
     p += strspn(p, " ");
     if (*p == '\n' || *p == '\0') break;
-    state->board.state[c] = *p;
+    app->game.board.state[c] = *p;
     p++;
-    parsing->num_board_state_values++;
+    app->parsing.num_board_state_values++;
   }
   p += strspn(p, " ");
-  if (*p != '\n' && *p != '\0') parsing->num_board_state_values++;
+  if (*p != '\n' && *p != '\0') app->parsing.num_board_state_values++;
 }
 
 /**
@@ -268,33 +271,31 @@ enum Section detect_section(const char *line) {
 /**
  * Parses an indented line within a section
  *
- * @param state    The game state to update
- * @param parsing  The parsing state to update
+ * @param app      The app state to update
  * @param section  The current section
  * @param line     The line to parse
  * @param n        The player index counter
  */
-void parse_section_line(struct GameState *state,
-                        struct ParsingState *parsing,
+void parse_section_line(struct AppState *app,
                         enum Section section, char *line, int *n) {
   switch (section) {
     case SECTION_PLAYERS:
-      parsing->num_players_entries++;
-      if (*n < 3) parse_player_line(state, line, (*n)++);
+      app->parsing.num_players_entries++;
+      if (*n < 3) parse_player_line(&app->game, line, (*n)++);
       break;
     case SECTION_TRIOS:
-      parsing->num_trios_entries++;
-      if (*n < 3) parse_trios_line(state, line, (*n)++);
+      app->parsing.num_trios_entries++;
+      if (*n < 3) parse_trios_line(&app->game, line, (*n)++);
       break;
     case SECTION_TURN:
-      parse_turn_line(state, line);
+      parse_turn_line(&app->game, line);
       break;
     case SECTION_HANDS:
-      parsing->num_hands_entries++;
-      if (*n < 3) parse_hand_line(state, line, (*n)++);
+      app->parsing.num_hands_entries++;
+      if (*n < 3) parse_hand_line(&app->game, line, (*n)++);
       break;
     case SECTION_KNOWN:
-      parse_known_line(state, line, n);
+      parse_known_line(&app->game, line, n);
       break;
     default:
       break;
@@ -304,49 +305,53 @@ void parse_section_line(struct GameState *state,
 /**
  * Reads the game state from stdin
  *
- * @param state    The game state to populate
- * @param parsing  The parsing state to populate
+ * @param app  The app state to populate
  */
-void read_game_state(struct GameState *state, struct ParsingState *parsing) {
+void read_game_state(struct AppState *app) {
   char line[MAX_LINE];
   enum Section section = SECTION_NONE;
   int n = 0;
-  state->current = 0;
-  state->turn.num_actions = 0;
+  app->game.current = 0;
+  app->game.turn.num_actions = 0;
   for (int p = 0; p < 3; p++) {
-    state->players[p].num_trios = 0;
-    state->players[p].hand_size = 0;
-    state->players[p].known_lowest = 0;
-    state->players[p].known_highest = 0;
+    app->game.players[p].num_trios = 0;
+    app->game.players[p].hand_size = 0;
+    app->game.players[p].known_lowest = 0;
+    app->game.players[p].known_highest = 0;
   }
   for (int f = 0; f < FIELD_COUNT; f++) {
-    parsing->seen_fields[f] = 0;
+    app->parsing.seen_fields[f] = 0;
   }
-  parsing->num_players_entries = 0;
-  parsing->num_trios_entries = 0;
-  parsing->num_hands_entries = 0;
-  parsing->num_board_values = 0;
-  parsing->num_board_state_values = 0;
+  app->parsing.num_players_entries = 0;
+  app->parsing.num_trios_entries = 0;
+  app->parsing.num_hands_entries = 0;
+  app->parsing.num_board_values = 0;
+  app->parsing.num_board_state_values = 0;
   while (fgets(line, sizeof(line), stdin)) {
     if (line[0] == ' ') {
-      parse_section_line(state, parsing, section, line, &n);
+      parse_section_line(app, section, line, &n);
     } else if (strncmp(line, "current: ", 9) == 0) {
-      parse_current_line(state, line);
-      parsing->seen_fields[FIELD_CURRENT]++;
+      parse_current_line(&app->game, line);
+      app->parsing.seen_fields[FIELD_CURRENT]++;
     } else if (strncmp(line, "board_state: ", 13) == 0) {
-      parse_board_state_line(state, parsing, line);
-      parsing->seen_fields[FIELD_BOARD_STATE]++;
+      parse_board_state_line(app, line);
+      app->parsing.seen_fields[FIELD_BOARD_STATE]++;
     } else if (strncmp(line, "board: ", 7) == 0) {
-      parse_board_line(state, parsing, line);
-      parsing->seen_fields[FIELD_BOARD]++;
+      parse_board_line(app, line);
+      app->parsing.seen_fields[FIELD_BOARD]++;
     } else {
       section = detect_section(line);
       switch (section) {
-        case SECTION_PLAYERS: parsing->seen_fields[FIELD_PLAYERS]++; break;
-        case SECTION_TURN:    parsing->seen_fields[FIELD_TURN]++;    break;
-        case SECTION_KNOWN:   parsing->seen_fields[FIELD_KNOWN]++;   break;
-        case SECTION_TRIOS:   parsing->seen_fields[FIELD_TRIOS]++;   break;
-        case SECTION_HANDS:   parsing->seen_fields[FIELD_HANDS]++;   break;
+        case SECTION_PLAYERS:
+          app->parsing.seen_fields[FIELD_PLAYERS]++; break;
+        case SECTION_TURN:
+          app->parsing.seen_fields[FIELD_TURN]++;    break;
+        case SECTION_KNOWN:
+          app->parsing.seen_fields[FIELD_KNOWN]++;   break;
+        case SECTION_TRIOS:
+          app->parsing.seen_fields[FIELD_TRIOS]++;   break;
+        case SECTION_HANDS:
+          app->parsing.seen_fields[FIELD_HANDS]++;   break;
         default: break;
       }
       n = 0;
@@ -514,12 +519,10 @@ void print_known(const struct PlayerState *player) {
 /**
  * Validates the game state and prints errors on stderr
  *
- * @param state    The game state to validate
- * @param parsing  The parsing state to validate
- * @return         0 if valid, 1 otherwise
+ * @param app  The app state to validate
+ * @return     0 if valid, 1 otherwise
  */
-int validate_game_state(const struct GameState *state,
-                        const struct ParsingState *parsing) {
+int validate_game_state(const struct AppState *app) {
   int result = 0;
   static const char *field_names[] = {
     "players", "current", "turn", "board_state",
@@ -530,45 +533,45 @@ int validate_game_state(const struct GameState *state,
     "section", "section", "key", "section"
   };
   for (int f = 0; f < FIELD_COUNT; f++) {
-    if (parsing->seen_fields[f] == 0) {
+    if (app->parsing.seen_fields[f] == 0) {
       fprintf(stderr, "error: missing %s '%s'\n",
               field_types[f], field_names[f]);
       result = 1;
-    } else if (parsing->seen_fields[f] > 1) {
+    } else if (app->parsing.seen_fields[f] > 1) {
       fprintf(stderr, "error: duplicate %s '%s'\n",
               field_types[f], field_names[f]);
       result = 1;
     }
   }
   for (int p = 0; p < 3; p++) {
-    if (state->players[p].name[0] == '\0') {
+    if (app->game.players[p].name[0] == '\0') {
       fprintf(stderr, "error: player '%c' has an empty name\n", 'a' + p);
       result = 1;
     }
   }
-  if (parsing->num_players_entries != 3) {
+  if (app->parsing.num_players_entries != 3) {
     fprintf(stderr, "error: players section must have exactly 3 entries\n");
     result = 1;
   }
-  if (parsing->num_trios_entries != 3) {
+  if (app->parsing.num_trios_entries != 3) {
     fprintf(stderr, "error: trios section must have exactly 3 entries\n");
     result = 1;
   }
-  if (parsing->num_hands_entries != 3) {
+  if (app->parsing.num_hands_entries != 3) {
     fprintf(stderr, "error: hands section must have exactly 3 entries\n");
     result = 1;
   }
-  if (parsing->num_board_values != 9) {
+  if (app->parsing.num_board_values != 9) {
     fprintf(stderr, "error: board must have exactly 9 values\n");
     result = 1;
   }
-  if (parsing->num_board_state_values != 9) {
+  if (app->parsing.num_board_state_values != 9) {
     fprintf(stderr, "error: board_state must have exactly 9 values\n");
     result = 1;
   }
-  if (state->current < 0 || state->current > 2) {
+  if (app->game.current < 0 || app->game.current > 2) {
     fprintf(stderr, "error: invalid current player key '%c'\n",
-            'a' + state->current);
+            'a' + app->game.current);
     result = 1;
   }
   return result;
@@ -609,10 +612,9 @@ void print_help(void) {
  * @return  0 if valid, 1 otherwise
  */
 int run_validate(void) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
-  int result = validate_game_state(&state, &parsing);
+  struct AppState app;
+  read_game_state(&app);
+  int result = validate_game_state(&app);
   if (result == 0) {
     printf("valid\n");
   }
@@ -623,11 +625,10 @@ int run_validate(void) {
  * Runs the known subcommand
  */
 void run_known(void) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
+  struct AppState app;
+  read_game_state(&app);
   for (int p = 0; p < 3; p++)
-    print_known(&state.players[p]);
+    print_known(&app.game.players[p]);
 }
 
 /**
@@ -636,83 +637,75 @@ void run_known(void) {
  * @param key  The player key
  */
 void run_hand(char key) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
-  print_hand(&state.players[key - 'a']);
+  struct AppState app;
+  read_game_state(&app);
+  print_hand(&app.game.players[key - 'a']);
 }
 
 /**
  * Runs the winner subcommand
  */
 void run_winner(void) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
-  print_winner(&state);
+  struct AppState app;
+  read_game_state(&app);
+  print_winner(&app.game);
 }
 
 /**
  * Runs the score subcommand
  */
 void run_score(void) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
+  struct AppState app;
+  read_game_state(&app);
   for (int p = 0; p < 3; p++)
-    print_score(&state.players[p]);
+    print_score(&app.game.players[p]);
 }
 
 /**
  * Runs the board subcommand
  */
 void run_board(void) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
-  print_board(&state.board);
+  struct AppState app;
+  read_game_state(&app);
+  print_board(&app.game.board);
 }
 
 /**
  * Runs the players subcommand
  */
 void run_players(void) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
+  struct AppState app;
+  read_game_state(&app);
   for (int p = 0; p < 3; p++)
-    print_player(&state.players[p]);
+    print_player(&app.game.players[p]);
 }
 
 /**
  * Runs the current subcommand
  */
 void run_current(void) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
-  print_current(&state.players[state.current]);
+  struct AppState app;
+  read_game_state(&app);
+  print_current(&app.game.players[app.game.current]);
 }
 
 /**
  * Runs the turn subcommand
  */
 void run_turn(void) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
-  print_turn(&state);
+  struct AppState app;
+  read_game_state(&app);
+  print_turn(&app.game);
 }
 
 /**
  * Runs the trios subcommand
  */
 void run_trios(void) {
-  struct GameState state;
-  struct ParsingState parsing;
-  read_game_state(&state, &parsing);
+  struct AppState app;
+  read_game_state(&app);
   for (int p = 0; p < 3; p++)
-    print_trio(&state.players[p]);
+    print_trio(&app.game.players[p]);
 }
 
 // Main
