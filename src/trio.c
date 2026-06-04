@@ -1503,6 +1503,24 @@ void print_trio_file(const struct GameState *game) {
 }
 
 /**
+ * Inserts a trio value into a player's trios list in sorted order
+ *
+ * @param game   The game state to update
+ * @param p      The player index (0=a, 1=b, 2=c)
+ * @param value  The trio value to insert
+ */
+void insert_trio(struct GameState *game, int p, int value) {
+  int n = game->players[p].num_trios;
+  int i = n;
+  while (i > 0 && game->players[p].trios[i - 1] > value) {
+    game->players[p].trios[i] = game->players[p].trios[i - 1];
+    --i;
+  }
+  game->players[p].trios[i] = value;
+  ++game->players[p].num_trios;
+}
+
+/**
  * Runs the flip subcommand
  *
  * @param pos  The 1-based board position to flip
@@ -1530,6 +1548,13 @@ void run_flip(int pos) {
   } else {
     int v0 = get_action_value(game, game->turn.actions, 0);
     if (game->board.cards[pos - 1] != v0) {
+      game->turn.num_actions = 0;
+      game->current = (game->current + 1) % 3;
+    } else {
+      game->board.state[game->turn.actions[0][6] - '1'] = '_';
+      game->board.state[game->turn.actions[1][6] - '1'] = '_';
+      game->board.state[pos - 1] = '_';
+      insert_trio(game, game->current, v0);
       game->turn.num_actions = 0;
       game->current = (game->current + 1) % 3;
     }

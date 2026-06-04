@@ -50,3 +50,8 @@ setup() {
   run $TRIO flip 1 < $EXAMPLES/game02_after_flip_2.trio
   assert_output "$(cat $EXAMPLES/game02_after_flip_2_flip_1.trio)"
 }
+
+@test "trio flip 9 < game03.trio collects trio and advances player" {
+  run $TRIO flip 9 < $EXAMPLES/game03.trio
+  assert_output "$(cat $EXAMPLES/game03_after_flip_9.trio)"
+}
