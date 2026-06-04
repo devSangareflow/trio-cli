@@ -1363,6 +1363,16 @@ bool validate_game_state(const struct AppState *app) {
 // -----------
 
 /**
+ * Reads and validates a TRIO stream from stdin into the app state
+ *
+ * @param app  The app state to populate
+ */
+void read_trio_stream(struct AppState *app) {
+  read_game_state(app);
+  validate_game_state(app);
+}
+
+/**
  * Prints a player view (.trio.view format) of the game state
  *
  * @param game    The game state to print
@@ -1465,10 +1475,9 @@ void run_init(void) {
  */
 int run_validate(void) {
   struct AppState app;
-  read_game_state(&app);
-  bool valid = validate_game_state(&app);
-  if (valid) printf("valid\n");
-  return !valid;
+  read_trio_stream(&app);
+  printf("valid\n");
+  return 0;
 }
 
 /**
@@ -1476,7 +1485,7 @@ int run_validate(void) {
  */
 void run_known(void) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   for (int p = 0; p < 3; p++)
     print_known(&app.game.players[p]);
 }
@@ -1488,7 +1497,7 @@ void run_known(void) {
  */
 void run_hand(char key) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   print_hand(&app.game.players[key - 'a']);
 }
 
@@ -1499,7 +1508,7 @@ void run_hand(char key) {
  */
 void run_view(char key) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   print_view_file(&app.game, key - 'a');
 }
 
@@ -1508,7 +1517,7 @@ void run_view(char key) {
  */
 void run_winner(void) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   print_winner(&app.game);
 }
 
@@ -1517,7 +1526,7 @@ void run_winner(void) {
  */
 void run_score(void) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   for (int p = 0; p < 3; p++)
     print_score(&app.game.players[p]);
 }
@@ -1527,7 +1536,7 @@ void run_score(void) {
  */
 void run_board(void) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   print_board(&app.game.board);
 }
 
@@ -1536,7 +1545,7 @@ void run_board(void) {
  */
 void run_players(void) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   for (int p = 0; p < 3; p++)
     print_player(&app.game.players[p]);
 }
@@ -1546,7 +1555,7 @@ void run_players(void) {
  */
 void run_current(void) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   print_current(&app.game.players[app.game.current]);
 }
 
@@ -1555,7 +1564,7 @@ void run_current(void) {
  */
 void run_turn(void) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   print_turn(&app.game);
 }
 
@@ -1564,7 +1573,7 @@ void run_turn(void) {
  */
 void run_trios(void) {
   struct AppState app;
-  read_game_state(&app);
+  read_trio_stream(&app);
   for (int p = 0; p < 3; p++)
     print_trio(&app.game.players[p]);
 }
