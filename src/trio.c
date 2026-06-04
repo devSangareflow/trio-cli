@@ -633,6 +633,7 @@ void print_help(void) {
   printf("  init         generate an initial .trio file from a .init file\n");
   printf("  validate     validate the game state from stdin\n");
   printf("  hand <a|b|c> print the hand of a player\n");
+  printf("  view <a|b|c> print the view of a player\n");
   printf("  help         print this help\n");
 }
 
@@ -1155,6 +1156,56 @@ int validate_game_state(const struct AppState *app) {
 // -----------
 
 /**
+ * Prints a player view (.trio.view format) of the game state
+ *
+ * @param game    The game state to print
+ * @param viewer  The index of the viewing player (0=a, 1=b, 2=c)
+ */
+void print_view_file(const struct GameState *game, int viewer) {
+  printf("players:\n");
+  for (int p = 0; p < 3; p++)
+    printf("  %c: %s\n", 'a' + p, game->players[p].name);
+  printf("current: %c\n", 'a' + game->current);
+  printf("turn:\n");
+  for (int a = 0; a < game->turn.num_actions; a++)
+    printf("  - %s\n", game->turn.actions[a]);
+  printf("trios:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:", 'a' + p);
+    for (int t = 0; t < game->players[p].num_trios; t++)
+      printf(" %d", game->players[p].trios[t]);
+    printf("\n");
+  }
+  printf("board:");
+  for (int c = 0; c < 9; c++) {
+    if (game->board.state[c] == 'K')
+      printf(" %d", game->board.cards[c]);
+    else
+      printf(" %c", game->board.state[c]);
+  }
+  printf("\n");
+  printf("hands:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:", 'a' + p);
+    if (p == viewer) {
+      for (int c = 0; c < game->players[p].hand_size; c++)
+        printf(" %d", game->players[p].hand[c]);
+    } else {
+      int lo = game->players[p].known_lowest;
+      int hi = game->players[p].known_highest;
+      int sz = game->players[p].hand_size;
+      for (int c = 0; c < lo; c++)
+        printf(" %d", game->players[p].hand[c]);
+      for (int c = 0; c < sz - lo - hi; c++)
+        printf(" ?");
+      for (int c = sz - hi; c < sz; c++)
+        printf(" %d", game->players[p].hand[c]);
+    }
+    printf("\n");
+  }
+}
+
+/**
  * Prints a full .trio file from a game state to stdout
  *
  * @param game  The game state to print
@@ -1234,6 +1285,17 @@ void run_hand(char key) {
   struct AppState app;
   read_game_state(&app);
   print_hand(&app.game.players[key - 'a']);
+}
+
+/**
+ * Runs the view subcommand
+ *
+ * @param key  The player key
+ */
+void run_view(char key) {
+  struct AppState app;
+  read_game_state(&app);
+  print_view_file(&app.game, key - 'a');
 }
 
 /**
@@ -1318,7 +1380,7 @@ int check_args(int argc, char *argv[]) {
       fprintf(stderr, "error: too many arguments\n");
       return 1;
     }
-  } else if (strcmp(argv[1], "hand") == 0) {
+  } else if (strcmp(argv[1], "hand") == 0 || strcmp(argv[1], "view") == 0) {
     if (argc < 3) {
       fprintf(stderr, "error: missing player key\n");
       return 1;
@@ -1364,6 +1426,8 @@ int dispatch(int argc, char *argv[]) {
     run_known();
   } else if (strcmp(argv[1], "hand") == 0) {
     run_hand(argv[2][0]);
+  } else if (strcmp(argv[1], "view") == 0) {
+    run_view(argv[2][0]);
   } else if (strcmp(argv[1], "init") == 0) {
     run_init();
   } else if (strcmp(argv[1], "validate") == 0) {
