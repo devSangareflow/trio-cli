@@ -40,3 +40,8 @@ setup() {
   run $TRIO flip 1 < $EXAMPLES/game01_after_flip_5.trio
   assert_output "$(cat $EXAMPLES/game01_after_flip_5_flip_1.trio)"
 }
+
+@test "trio flip 2 < game02.trio keeps turn on matching values" {
+  run $TRIO flip 2 < $EXAMPLES/game02.trio
+  assert_output "$(cat $EXAMPLES/game02_after_flip_2.trio)"
+}
