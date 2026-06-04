@@ -35,3 +35,8 @@ setup() {
   assert_failure 1
   assert_stderr --partial "error: board position 3 is already taken"
 }
+
+@test "trio flip 1 < game01_after_flip_5.trio ends turn on mismatch" {
+  run $TRIO flip 1 < $EXAMPLES/game01_after_flip_5.trio
+  assert_output "$(cat $EXAMPLES/game01_after_flip_5_flip_1.trio)"
+}
