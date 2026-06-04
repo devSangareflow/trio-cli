@@ -1,4 +1,6 @@
+#include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // Constants
@@ -146,10 +148,10 @@ struct AppState {
 void parse_player_line(struct GameState *state, const char *line, int n) {
   const char *name = line + 5;
   int len = strlen(name);
-  if (len > 0 && name[len - 1] == '\n') len--;
-  strncpy(state->players[n].name, name,
-          len < MAX_PLAYER_NAME ? len : MAX_PLAYER_NAME);
-  state->players[n].name[len < MAX_PLAYER_NAME ? len : MAX_PLAYER_NAME] = '\0';
+  if (len > 0 && name[len - 1] == '\n') --len;
+  len = len < MAX_PLAYER_NAME ? len : MAX_PLAYER_NAME;
+  strncpy(state->players[n].name, name, len);
+  state->players[n].name[len] = '\0';
 }
 
 /**
@@ -203,6 +205,11 @@ void parse_trios_line(struct GameState *state, const char *line, int n) {
  * @param app   The app state to update
  * @param line  The line to parse
  */
+bool has_extra_token(const char *p) {
+  p += strspn(p, " ");
+  return *p != '\n' && *p != '\0';
+}
+
 void parse_board_line(struct AppState *app, const char *line) {
   const char *p = line + 7;
   int consumed;
@@ -213,7 +220,7 @@ void parse_board_line(struct AppState *app, const char *line) {
     p += consumed;
     app->parsing.num_board_values++;
   }
-  if (sscanf(p, " %d", &(int){0}) == 1) app->parsing.num_board_values++;
+  if (has_extra_token(p)) app->parsing.num_board_values++;
 }
 
 /**
@@ -232,8 +239,7 @@ void parse_board_state_line(struct AppState *app, const char *line) {
     p++;
     app->parsing.num_board_state_values++;
   }
-  p += strspn(p, " ");
-  if (*p != '\n' && *p != '\0') app->parsing.num_board_state_values++;
+  if (has_extra_token(p)) app->parsing.num_board_state_values++;
 }
 
 /**
@@ -622,19 +628,337 @@ void print_help(void) {
   printf("If no subcommand is provided, this help is printed.\n");
   printf("\n");
   printf("Subcommands:\n");
-  printf("  players      print the players\n");
-  printf("  current      print the current player\n");
   printf("  board        print the board\n");
-  printf("  trios        print the collected trios\n");
-  printf("  score        print the scores\n");
-  printf("  winner       print the winner\n");
-  printf("  turn         print the current turn actions\n");
-  printf("  known        print the known cards per player\n");
-  printf("  init         generate an initial .trio file from a .init file\n");
-  printf("  validate     validate the game state from stdin\n");
+  printf("  current      print the current player\n");
   printf("  hand <a|b|c> print the hand of a player\n");
-  printf("  view <a|b|c> print the view of a player\n");
   printf("  help         print this help\n");
+  printf("  init         generate an initial .trio file from a .init file\n");
+  printf("  known        print the known cards per player\n");
+  printf("  players      print the players\n");
+  printf("  score        print the scores\n");
+  printf("  trios        print the collected trios\n");
+  printf("  turn         print the current turn actions\n");
+  printf("  validate     validate the game state from stdin\n");
+  printf("  view <a|b|c> print the view of a player\n");
+  printf("  winner       print the winner\n");
+}
+
+// Error reporting
+// ---------------
+
+/**
+ * Reports a "too many arguments" error and exits
+ */
+void report_too_many_args(void) {
+  fprintf(stderr, "error: too many arguments\n");
+  exit(1);
+}
+
+/**
+ * Reports a "missing player key" error and exits
+ */
+void report_missing_player_key(void) {
+  fprintf(stderr, "error: missing player key\n");
+  exit(1);
+}
+
+/**
+ * Reports an "invalid player key" error and exits
+ *
+ * @param key  The invalid key string
+ */
+void report_invalid_player_key(const char *key) {
+  fprintf(stderr, "error: invalid player key '%s'\n", key);
+  exit(1);
+}
+
+/**
+ * Reports an "unknown subcommand" error and exits
+ *
+ * @param cmd  The unknown subcommand
+ */
+void report_unknown_subcommand(const char *cmd) {
+  fprintf(stderr, "error: unknown subcommand '%s'\n", cmd);
+  exit(1);
+}
+
+/**
+ * Reports a "missing field" error and exits
+ *
+ * @param type  The field type ("key" or "section")
+ * @param name  The field name
+ */
+void report_missing_field(const char *type, const char *name) {
+  fprintf(stderr, "error: missing %s '%s'\n", type, name);
+  exit(1);
+}
+
+/**
+ * Reports a "duplicate field" error and exits
+ *
+ * @param type  The field type ("key" or "section")
+ * @param name  The field name
+ */
+void report_duplicate_field(const char *type, const char *name) {
+  fprintf(stderr, "error: duplicate %s '%s'\n", type, name);
+  exit(1);
+}
+
+/**
+ * Reports a "wrong entry count" error and exits
+ *
+ * @param label  The section or field label (e.g. "players section")
+ * @param unit   The unit name (e.g. "entries" or "values")
+ * @param n      The expected count
+ */
+void report_wrong_count(const char *label, const char *unit, int n) {
+  fprintf(stderr, "error: %s must have exactly %d %s\n", label, n, unit);
+  exit(1);
+}
+
+/**
+ * Reports a "wrong section key" error and exits
+ *
+ * @param section   The section name (e.g. "players")
+ * @param expected  The expected key character
+ * @param got       The actual key character found
+ */
+void report_wrong_section_key(const char *section, char expected, char got) {
+  fprintf(stderr, "error: expected key '%c' in %s section, got '%c'\n",
+          expected, section, got);
+  exit(1);
+}
+
+/**
+ * Reports an "empty player name" error and exits
+ *
+ * @param p  The player index (0=a, 1=b, 2=c)
+ */
+void report_empty_player_name(int p) {
+  fprintf(stderr, "error: player '%c' has an empty name\n", 'a' + p);
+  exit(1);
+}
+
+/**
+ * Reports a "duplicate player name" error and exits
+ *
+ * @param name  The duplicate name
+ */
+void report_duplicate_player_name(const char *name) {
+  fprintf(stderr, "error: duplicate player name '%s'\n", name);
+  exit(1);
+}
+
+/**
+ * Reports an "invalid current player key" error and exits
+ *
+ * @param c  The invalid current player index
+ */
+void report_invalid_current_key(int c) {
+  fprintf(stderr, "error: invalid current player key '%c'\n", 'a' + c);
+  exit(1);
+}
+
+/**
+ * Reports an "invalid board_state value" error and exits
+ *
+ * @param s  The invalid state character
+ */
+void report_invalid_board_state_value(char s) {
+  fprintf(stderr, "error: invalid board_state value '%c'\n", s);
+  exit(1);
+}
+
+/**
+ * Reports an "invalid board value" error and exits
+ *
+ * @param v  The invalid card value
+ */
+void report_invalid_board_value(int v) {
+  fprintf(stderr, "error: invalid board value %d\n", v);
+  exit(1);
+}
+
+/**
+ * Reports a "taken board position not in trios" error and exits
+ *
+ * @param pos  The 1-based board position
+ * @param v    The card value at that position
+ */
+void report_taken_board_not_in_trios(int pos, int v) {
+  fprintf(stderr,
+          "error: taken board position %d (value %d) is not in any"
+          " player's trios\n", pos, v);
+  exit(1);
+}
+
+/**
+ * Reports an "invalid hand value" error and exits
+ *
+ * @param v  The invalid card value
+ */
+void report_invalid_hand_value(int v) {
+  fprintf(stderr, "error: invalid hand value %d\n", v);
+  exit(1);
+}
+
+/**
+ * Reports a "hand not sorted" error and exits
+ *
+ * @param p  The player index (0=a, 1=b, 2=c)
+ */
+void report_hand_not_sorted(int p) {
+  fprintf(stderr, "error: hand of player '%c' is not sorted\n", 'a' + p);
+  exit(1);
+}
+
+/**
+ * Reports an "invalid trios value" error and exits
+ *
+ * @param v  The invalid card value
+ */
+void report_invalid_trios_value(int v) {
+  fprintf(stderr, "error: invalid trios value %d\n", v);
+  exit(1);
+}
+
+/**
+ * Reports a "trios not sorted" error and exits
+ *
+ * @param p  The player index (0=a, 1=b, 2=c)
+ */
+void report_trios_not_sorted(int p) {
+  fprintf(stderr, "error: trios of player '%c' are not sorted\n", 'a' + p);
+  exit(1);
+}
+
+/**
+ * Reports an "invalid known lowest value" error and exits
+ *
+ * @param v  The invalid value
+ */
+void report_invalid_known_lowest_value(int v) {
+  fprintf(stderr, "error: invalid known lowest value %d\n", v);
+  exit(1);
+}
+
+/**
+ * Reports a "known_lowest exceeds hand size" error and exits
+ *
+ * @param p   The player index (0=a, 1=b, 2=c)
+ * @param lo  The known_lowest value
+ * @param sz  The hand size
+ */
+void report_known_lowest_exceeds_hand(int p, int lo, int sz) {
+  fprintf(stderr,
+          "error: known_lowest of player '%c' (%d) exceeds hand size (%d)\n",
+          'a' + p, lo, sz);
+  exit(1);
+}
+
+/**
+ * Reports an "invalid known highest value" error and exits
+ *
+ * @param v  The invalid value
+ */
+void report_invalid_known_highest_value(int v) {
+  fprintf(stderr, "error: invalid known highest value %d\n", v);
+  exit(1);
+}
+
+/**
+ * Reports a "known_highest exceeds hand size" error and exits
+ *
+ * @param p   The player index (0=a, 1=b, 2=c)
+ * @param hi  The known_highest value
+ * @param sz  The hand size
+ */
+void report_known_highest_exceeds_hand(int p, int hi, int sz) {
+  fprintf(stderr,
+          "error: known_highest of player '%c' (%d) exceeds hand size (%d)\n",
+          'a' + p, hi, sz);
+  exit(1);
+}
+
+/**
+ * Reports a "missing lowest in known section" error and exits
+ *
+ * @param p  The player index (0=a, 1=b, 2=c)
+ */
+void report_known_missing_lowest(int p) {
+  fprintf(stderr, "error: missing 'lowest' for player '%c' in known section\n",
+          'a' + p);
+  exit(1);
+}
+
+/**
+ * Reports a "duplicate lowest in known section" error and exits
+ *
+ * @param p  The player index (0=a, 1=b, 2=c)
+ */
+void report_known_duplicate_lowest(int p) {
+  fprintf(stderr,
+          "error: duplicate 'lowest' for player '%c' in known section\n",
+          'a' + p);
+  exit(1);
+}
+
+/**
+ * Reports a "missing highest in known section" error and exits
+ *
+ * @param p  The player index (0=a, 1=b, 2=c)
+ */
+void report_known_missing_highest(int p) {
+  fprintf(stderr,
+          "error: missing 'highest' for player '%c' in known section\n",
+          'a' + p);
+  exit(1);
+}
+
+/**
+ * Reports a "duplicate highest in known section" error and exits
+ *
+ * @param p  The player index (0=a, 1=b, 2=c)
+ */
+void report_known_duplicate_highest(int p) {
+  fprintf(stderr,
+          "error: duplicate 'highest' for player '%c' in known section\n",
+          'a' + p);
+  exit(1);
+}
+
+/**
+ * Reports an "invalid turn action" error and exits
+ *
+ * @param action  The invalid action string
+ */
+void report_invalid_turn_action(const char *action) {
+  fprintf(stderr, "error: invalid turn action '%s'\n", action);
+  exit(1);
+}
+
+/**
+ * Reports a "turn action values mismatch" error and exits
+ *
+ * @param v0  The value revealed by the first action
+ * @param v1  The value revealed by the second action
+ */
+void report_turn_values_mismatch(int v0, int v1) {
+  fprintf(stderr,
+          "error: turn actions reveal different values (%d and %d)\n",
+          v0, v1);
+  exit(1);
+}
+
+/**
+ * Reports a "wrong card count" error and exits
+ *
+ * @param v      The card value
+ * @param count  The actual count found
+ */
+void report_wrong_card_count(int v, int count) {
+  fprintf(stderr, "error: value %d appears %d times (expected 3)\n", v, count);
+  exit(1);
 }
 
 // Validation
@@ -644,74 +968,60 @@ void print_help(void) {
  * Validates that all board_state values are '?', 'K', or '_'
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_board_state_values(const struct GameState *game) {
+bool validate_board_state_values(const struct GameState *game) {
   for (int c = 0; c < 9; c++) {
     char s = game->board.state[c];
-    if (s != '?' && s != 'K' && s != '_') {
-      fprintf(stderr, "error: invalid board_state value '%c'\n", s);
-      return 1;
-    }
+    if (s != '?' && s != 'K' && s != '_')
+      report_invalid_board_state_value(s);
   }
-  return 0;
+  return true;
 }
 
 /**
  * Validates that all board card values are between 1 and 12
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_board_values(const struct GameState *game) {
+bool validate_board_values(const struct GameState *game) {
   for (int c = 0; c < 9; c++) {
     int v = game->board.cards[c];
-    if (game->board.state[c] != '_' && (v < 1 || v > 12)) {
-      fprintf(stderr, "error: invalid board value %d\n", v);
-      return 1;
-    }
+    if (game->board.state[c] != '_' && (v < 1 || v > 12))
+      report_invalid_board_value(v);
   }
-  return 0;
+  return true;
 }
 
 /**
  * Validates that each player's trios list is sorted in ascending order
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_trios_sorted(const struct GameState *game) {
-  int result = 0;
-  for (int p = 0; p < 3; p++) {
-    for (int t = 1; t < game->players[p].num_trios; t++) {
-      if (game->players[p].trios[t] < game->players[p].trios[t - 1]) {
-        fprintf(stderr, "error: trios of player '%c' are not sorted\n",
-                'a' + p);
-        result = 1;
-        break;
-      }
-    }
-  }
-  return result;
+bool validate_trios_sorted(const struct GameState *game) {
+  for (int p = 0; p < 3; p++)
+    for (int t = 1; t < game->players[p].num_trios; t++)
+      if (game->players[p].trios[t] < game->players[p].trios[t - 1])
+        report_trios_not_sorted(p);
+  return true;
 }
 
 /**
  * Validates that all trios values are between 1 and 12
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_trios_values(const struct GameState *game) {
-  for (int p = 0; p < 3; p++) {
+bool validate_trios_values(const struct GameState *game) {
+  for (int p = 0; p < 3; p++)
     for (int t = 0; t < game->players[p].num_trios; t++) {
       int v = game->players[p].trios[t];
-      if (v < 1 || v > 12) {
-        fprintf(stderr, "error: invalid trios value %d\n", v);
-        return 1;
-      }
+      if (v < 1 || v > 12)
+        report_invalid_trios_value(v);
     }
-  }
-  return 0;
+  return true;
 }
 
 /**
@@ -719,91 +1029,69 @@ int validate_trios_values(const struct GameState *game) {
  * and do not exceed the player's hand size
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_known_values(const struct GameState *game) {
-  int result = 0;
+bool validate_known_values(const struct GameState *game) {
   for (int p = 0; p < 3; p++) {
     int lo = game->players[p].known_lowest;
     int hi = game->players[p].known_highest;
     int sz = game->players[p].hand_size;
-    if (lo < 0 || lo > 2) {
-      fprintf(stderr, "error: invalid known lowest value %d\n", lo);
-      result = 1;
-    } else if (lo > sz) {
-      fprintf(stderr,
-              "error: known_lowest of player '%c' (%d) exceeds hand size (%d)\n",
-              'a' + p, lo, sz);
-      result = 1;
-    }
-    if (hi < 0 || hi > 2) {
-      fprintf(stderr, "error: invalid known highest value %d\n", hi);
-      result = 1;
-    } else if (hi > sz) {
-      fprintf(stderr,
-              "error: known_highest of player '%c' (%d) exceeds hand size (%d)\n",
-              'a' + p, hi, sz);
-      result = 1;
-    }
+    if (lo < 0 || lo > 2)
+      report_invalid_known_lowest_value(lo);
+    else if (lo > sz)
+      report_known_lowest_exceeds_hand(p, lo, sz);
+    if (hi < 0 || hi > 2)
+      report_invalid_known_highest_value(hi);
+    else if (hi > sz)
+      report_known_highest_exceeds_hand(p, hi, sz);
   }
-  return result;
+  return true;
 }
 
 /**
  * Validates that each player's hand is sorted in ascending order
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_hand_sorted(const struct GameState *game) {
-  int result = 0;
-  for (int p = 0; p < 3; p++) {
-    for (int c = 1; c < game->players[p].hand_size; c++) {
-      if (game->players[p].hand[c] < game->players[p].hand[c - 1]) {
-        fprintf(stderr, "error: hand of player '%c' is not sorted\n", 'a' + p);
-        result = 1;
-        break;
-      }
-    }
-  }
-  return result;
+bool validate_hand_sorted(const struct GameState *game) {
+  for (int p = 0; p < 3; p++)
+    for (int c = 1; c < game->players[p].hand_size; c++)
+      if (game->players[p].hand[c] < game->players[p].hand[c - 1])
+        report_hand_not_sorted(p);
+  return true;
 }
 
 /**
  * Validates that all hand card values are between 1 and 12
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_hand_values(const struct GameState *game) {
-  for (int p = 0; p < 3; p++) {
+bool validate_hand_values(const struct GameState *game) {
+  for (int p = 0; p < 3; p++)
     for (int c = 0; c < game->players[p].hand_size; c++) {
       int v = game->players[p].hand[c];
-      if (v < 1 || v > 12) {
-        fprintf(stderr, "error: invalid hand value %d\n", v);
-        return 1;
-      }
+      if (v < 1 || v > 12)
+        report_invalid_hand_value(v);
     }
-  }
-  return 0;
+  return true;
 }
 
 /**
  * Validates the value types of all fields
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_value_types(const struct GameState *game) {
-  int result = 0;
-  result |= validate_board_state_values(game);
-  result |= validate_board_values(game);
-  result |= validate_trios_values(game);
-  result |= validate_trios_sorted(game);
-  result |= validate_hand_values(game);
-  result |= validate_hand_sorted(game);
-  result |= validate_known_values(game);
-  return result;
+bool validate_value_types(const struct GameState *game) {
+  return validate_board_state_values(game)
+      && validate_board_values(game)
+      && validate_trios_values(game)
+      && validate_trios_sorted(game)
+      && validate_hand_values(game)
+      && validate_hand_sorted(game)
+      && validate_known_values(game);
 }
 
 /**
@@ -822,7 +1110,7 @@ int get_action_value(const struct GameState *game,
   }
   int p = action[0] - 'a';
   if (p < 0 || p > 2 || action[1] != ' ') return 0;
-  int is_lowest = strcmp(action + 2, "lowest") == 0;
+  bool is_lowest = strcmp(action + 2, "lowest") == 0;
   int count = 0;
   for (int i = 0; i < action_idx; i++) {
     if (actions[i][0] == action[0] &&
@@ -838,11 +1126,11 @@ int get_action_value(const struct GameState *game,
 }
 
 /**
- * Returns 1 if the turn action string is valid, 0 otherwise
+ * Returns true if the turn action string is valid, false otherwise
  *
  * @param action  The action string to check
  */
-int is_valid_turn_action(const char *action) {
+bool is_valid_turn_action(const char *action) {
   if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ') {
     return strcmp(action + 2, "lowest") == 0
         || strcmp(action + 2, "highest") == 0;
@@ -851,89 +1139,64 @@ int is_valid_turn_action(const char *action) {
     int pos = action[6] - '0';
     return action[7] == '\0' && pos >= 1 && pos <= 9;
   }
-  return 0;
+  return false;
 }
 
 /**
  * Validates that 2 turn actions reveal cards of the same value
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_turn_values(const struct GameState *game) {
-  if (game->turn.num_actions < 2) return 0;
+bool validate_turn_values(const struct GameState *game) {
+  if (game->turn.num_actions < 2) return true;
   int v0 = get_action_value(game, game->turn.actions, 0);
   int v1 = get_action_value(game, game->turn.actions, 1);
-  if (v0 != v1) {
-    fprintf(stderr,
-            "error: turn actions reveal different values (%d and %d)\n",
-            v0, v1);
-    return 1;
-  }
-  return 0;
+  if (v0 != v1)
+    report_turn_values_mismatch(v0, v1);
+  return true;
 }
 
 /**
  * Validates the format of each turn action
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_turn_actions(const struct GameState *game) {
-  int result = 0;
-  for (int a = 0; a < game->turn.num_actions; a++) {
-    if (!is_valid_turn_action(game->turn.actions[a])) {
-      fprintf(stderr, "error: invalid turn action '%s'\n",
-              game->turn.actions[a]);
-      result = 1;
-    }
-  }
-  return result;
+bool validate_turn_actions(const struct GameState *game) {
+  for (int a = 0; a < game->turn.num_actions; a++)
+    if (!is_valid_turn_action(game->turn.actions[a]))
+      report_invalid_turn_action(game->turn.actions[a]);
+  return true;
 }
 
 /**
  * Validates the structure of the known section
  *
  * @param parsing  The parsing state to validate
- * @return         0 if valid, 1 otherwise
+ * @return         true if valid, false otherwise
  */
-int validate_known_structure(const struct ParsingState *parsing) {
-  int result = 0;
+bool validate_known_structure(const struct ParsingState *parsing) {
   for (int p = 0; p < 3; p++) {
-    if (parsing->known_lowest_count[p] == 0) {
-      fprintf(stderr,
-              "error: missing 'lowest' for player '%c' in known section\n",
-              'a' + p);
-      result = 1;
-    } else if (parsing->known_lowest_count[p] > 1) {
-      fprintf(stderr,
-              "error: duplicate 'lowest' for player '%c' in known section\n",
-              'a' + p);
-      result = 1;
-    }
-    if (parsing->known_highest_count[p] == 0) {
-      fprintf(stderr,
-              "error: missing 'highest' for player '%c' in known section\n",
-              'a' + p);
-      result = 1;
-    } else if (parsing->known_highest_count[p] > 1) {
-      fprintf(stderr,
-              "error: duplicate 'highest' for player '%c' in known section\n",
-              'a' + p);
-      result = 1;
-    }
+    if (parsing->known_lowest_count[p] == 0)
+      report_known_missing_lowest(p);
+    else if (parsing->known_lowest_count[p] > 1)
+      report_known_duplicate_lowest(p);
+    if (parsing->known_highest_count[p] == 0)
+      report_known_missing_highest(p);
+    else if (parsing->known_highest_count[p] > 1)
+      report_known_duplicate_highest(p);
   }
-  return result;
+  return true;
 }
 
 /**
  * Validates that all mandatory fields are present and not duplicated
  *
  * @param parsing  The parsing state to validate
- * @return         0 if valid, 1 otherwise
+ * @return         true if valid, false otherwise
  */
-int validate_fields(const struct ParsingState *parsing) {
-  int result = 0;
+bool validate_fields(const struct ParsingState *parsing) {
   static const char *field_names[] = {
     "players", "current", "turn", "board_state",
     "known", "trios", "board", "hands"
@@ -943,129 +1206,90 @@ int validate_fields(const struct ParsingState *parsing) {
     "section", "section", "key", "section"
   };
   for (int f = 0; f < FIELD_COUNT; f++) {
-    if (parsing->seen_fields[f] == 0) {
-      fprintf(stderr, "error: missing %s '%s'\n",
-              field_types[f], field_names[f]);
-      result = 1;
-    } else if (parsing->seen_fields[f] > 1) {
-      fprintf(stderr, "error: duplicate %s '%s'\n",
-              field_types[f], field_names[f]);
-      result = 1;
-    }
+    if (parsing->seen_fields[f] == 0)
+      report_missing_field(field_types[f], field_names[f]);
+    else if (parsing->seen_fields[f] > 1)
+      report_duplicate_field(field_types[f], field_names[f]);
   }
-  return result;
+  return true;
 }
 
 /**
  * Validates that all player names are unique
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_unique_player_names(const struct GameState *game) {
-  int result = 0;
-  for (int p = 0; p < 3; p++) {
-    for (int q = p + 1; q < 3; q++) {
-      if (strcmp(game->players[p].name, game->players[q].name) == 0) {
-        fprintf(stderr, "error: duplicate player name '%s'\n",
-                game->players[p].name);
-        result = 1;
-      }
-    }
-  }
-  return result;
+bool validate_unique_player_names(const struct GameState *game) {
+  for (int p = 0; p < 3; p++)
+    for (int q = p + 1; q < 3; q++)
+      if (strcmp(game->players[p].name, game->players[q].name) == 0)
+        report_duplicate_player_name(game->players[p].name);
+  return true;
 }
 
 /**
  * Validates that all player names are non-empty
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_player_names(const struct GameState *game) {
-  int result = 0;
-  for (int p = 0; p < 3; p++) {
-    if (game->players[p].name[0] == '\0') {
-      fprintf(stderr, "error: player '%c' has an empty name\n", 'a' + p);
-      result = 1;
-    }
-  }
-  return result;
+bool validate_player_names(const struct GameState *game) {
+  for (int p = 0; p < 3; p++)
+    if (game->players[p].name[0] == '\0')
+      report_empty_player_name(p);
+  return true;
 }
 
 /**
  * Validates that section entries use the correct player keys
  *
  * @param parsing  The parsing state to validate
- * @return         0 if valid, 1 otherwise
+ * @return         true if valid, false otherwise
  */
-int validate_section_keys(const struct ParsingState *parsing) {
-  int result = 0;
-  if (parsing->players_wrong_key) {
-    fprintf(stderr,
-            "error: expected key '%c' in players section, got '%c'\n",
-            parsing->players_expected_key, parsing->players_wrong_key);
-    result = 1;
-  }
-  if (parsing->trios_wrong_key) {
-    fprintf(stderr,
-            "error: expected key '%c' in trios section, got '%c'\n",
-            parsing->trios_expected_key, parsing->trios_wrong_key);
-    result = 1;
-  }
-  if (parsing->hands_wrong_key) {
-    fprintf(stderr,
-            "error: expected key '%c' in hands section, got '%c'\n",
-            parsing->hands_expected_key, parsing->hands_wrong_key);
-    result = 1;
-  }
-  return result;
+bool validate_section_keys(const struct ParsingState *parsing) {
+  if (parsing->players_wrong_key)
+    report_wrong_section_key("players", parsing->players_expected_key,
+                             parsing->players_wrong_key);
+  if (parsing->trios_wrong_key)
+    report_wrong_section_key("trios", parsing->trios_expected_key,
+                             parsing->trios_wrong_key);
+  if (parsing->hands_wrong_key)
+    report_wrong_section_key("hands", parsing->hands_expected_key,
+                             parsing->hands_wrong_key);
+  return true;
 }
 
 /**
  * Validates that all sections have the correct number of entries
  *
  * @param parsing  The parsing state to validate
- * @return         0 if valid, 1 otherwise
+ * @return         true if valid, false otherwise
  */
-int validate_entry_counts(const struct ParsingState *parsing) {
-  int result = 0;
-  if (parsing->num_players_entries != 3) {
-    fprintf(stderr, "error: players section must have exactly 3 entries\n");
-    result = 1;
-  }
-  if (parsing->num_trios_entries != 3) {
-    fprintf(stderr, "error: trios section must have exactly 3 entries\n");
-    result = 1;
-  }
-  if (parsing->num_hands_entries != 3) {
-    fprintf(stderr, "error: hands section must have exactly 3 entries\n");
-    result = 1;
-  }
-  if (parsing->num_board_values != 9) {
-    fprintf(stderr, "error: board must have exactly 9 values\n");
-    result = 1;
-  }
-  if (parsing->num_board_state_values != 9) {
-    fprintf(stderr, "error: board_state must have exactly 9 values\n");
-    result = 1;
-  }
-  return result;
+bool validate_entry_counts(const struct ParsingState *parsing) {
+  if (parsing->num_players_entries != 3)
+    report_wrong_count("players section", "entries", 3);
+  if (parsing->num_trios_entries != 3)
+    report_wrong_count("trios section", "entries", 3);
+  if (parsing->num_hands_entries != 3)
+    report_wrong_count("hands section", "entries", 3);
+  if (parsing->num_board_values != 9)
+    report_wrong_count("board", "values", 9);
+  if (parsing->num_board_state_values != 9)
+    report_wrong_count("board_state", "values", 9);
+  return true;
 }
 
 /**
  * Validates that the current player key is valid
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_current(const struct GameState *game) {
-  if (game->current < 0 || game->current > 2) {
-    fprintf(stderr, "error: invalid current player key '%c'\n",
-            'a' + game->current);
-    return 1;
-  }
-  return 0;
+bool validate_current(const struct GameState *game) {
+  if (game->current < 0 || game->current > 2)
+    report_invalid_current_key(game->current);
+  return true;
 }
 
 /**
@@ -1073,83 +1297,65 @@ int validate_current(const struct GameState *game) {
  * hands, active board positions, and completed trios
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_card_counts(const struct GameState *game) {
-  int result = 0;
+bool validate_card_counts(const struct GameState *game) {
   for (int v = 1; v <= 12; v++) {
     int count = 0;
-    for (int p = 0; p < 3; p++) {
-      for (int c = 0; c < game->players[p].hand_size; c++) {
+    for (int p = 0; p < 3; p++)
+      for (int c = 0; c < game->players[p].hand_size; c++)
         if (game->players[p].hand[c] == v) count++;
-      }
-    }
-    for (int c = 0; c < 9; c++) {
+    for (int c = 0; c < 9; c++)
       if (game->board.state[c] != '_' && game->board.cards[c] == v)
         count++;
-    }
-    for (int p = 0; p < 3; p++) {
-      for (int t = 0; t < game->players[p].num_trios; t++) {
+    for (int p = 0; p < 3; p++)
+      for (int t = 0; t < game->players[p].num_trios; t++)
         if (game->players[p].trios[t] == v) count += 3;
-      }
-    }
-    if (count != 3) {
-      fprintf(stderr,
-              "error: value %d appears %d times (expected 3)\n", v, count);
-      result = 1;
-    }
+    if (count != 3)
+      report_wrong_card_count(v, count);
   }
-  return result;
+  return true;
 }
 
 /**
  * Validates that each taken board position matches a collected trio value
  *
  * @param game  The game state to validate
- * @return      0 if valid, 1 otherwise
+ * @return      true if valid, false otherwise
  */
-int validate_taken_board_positions(const struct GameState *game) {
-  int result = 0;
+bool validate_taken_board_positions(const struct GameState *game) {
   for (int c = 0; c < 9; c++) {
     if (game->board.state[c] != '_') continue;
     int v = game->board.cards[c];
-    int found = 0;
-    for (int p = 0; p < 3 && !found; p++) {
-      for (int t = 0; t < game->players[p].num_trios && !found; t++) {
-        if (game->players[p].trios[t] == v) found = 1;
-      }
-    }
-    if (!found) {
-      fprintf(stderr,
-              "error: taken board position %d (value %d) is not in any"
-              " player's trios\n", c + 1, v);
-      result = 1;
-    }
+    bool found = false;
+    for (int p = 0; p < 3 && !found; p++)
+      for (int t = 0; t < game->players[p].num_trios && !found; t++)
+        if (game->players[p].trios[t] == v) found = true;
+    if (!found)
+      report_taken_board_not_in_trios(c + 1, v);
   }
-  return result;
+  return true;
 }
 
 /**
  * Validates the app state and prints errors on stderr
  *
  * @param app  The app state to validate
- * @return     0 if valid, 1 otherwise
+ * @return     true if valid, false otherwise
  */
-int validate_game_state(const struct AppState *app) {
-  int result = 0;
-  result |= validate_fields(&app->parsing);
-  result |= validate_player_names(&app->game);
-  result |= validate_unique_player_names(&app->game);
-  result |= validate_entry_counts(&app->parsing);
-  result |= validate_section_keys(&app->parsing);
-  result |= validate_known_structure(&app->parsing);
-  result |= validate_value_types(&app->game);
-  result |= validate_turn_actions(&app->game);
-  result |= validate_turn_values(&app->game);
-  result |= validate_current(&app->game);
-  result |= validate_card_counts(&app->game);
-  result |= validate_taken_board_positions(&app->game);
-  return result;
+bool validate_game_state(const struct AppState *app) {
+  return validate_fields(&app->parsing)
+      && validate_entry_counts(&app->parsing)
+      && validate_player_names(&app->game)
+      && validate_unique_player_names(&app->game)
+      && validate_section_keys(&app->parsing)
+      && validate_known_structure(&app->parsing)
+      && validate_value_types(&app->game)
+      && validate_turn_actions(&app->game)
+      && validate_turn_values(&app->game)
+      && validate_current(&app->game)
+      && validate_taken_board_positions(&app->game)
+      && validate_card_counts(&app->game);
 }
 
 // Subcommands
@@ -1259,11 +1465,9 @@ void run_init(void) {
 int run_validate(void) {
   struct AppState app;
   read_game_state(&app);
-  int result = validate_game_state(&app);
-  if (result == 0) {
-    printf("valid\n");
-  }
-  return result;
+  bool valid = validate_game_state(&app);
+  if (valid) printf("valid\n");
+  return !valid;
 }
 
 /**
@@ -1376,24 +1580,16 @@ void run_trios(void) {
  */
 int check_args(int argc, char *argv[]) {
   if (argc == 1 || strcmp(argv[1], "help") == 0) {
-    if (argc > 2) {
-      fprintf(stderr, "error: too many arguments\n");
-      return 1;
-    }
+    if (argc > 2) report_too_many_args();
   } else if (strcmp(argv[1], "hand") == 0 || strcmp(argv[1], "view") == 0) {
-    if (argc < 3) {
-      fprintf(stderr, "error: missing player key\n");
-      return 1;
-    } else if (argc > 3) {
-      fprintf(stderr, "error: too many arguments\n");
-      return 1;
-    } else if (argv[2][0] < 'a' || argv[2][0] > 'c' || argv[2][1] != '\0') {
-      fprintf(stderr, "error: invalid player key '%s'\n", argv[2]);
-      return 1;
-    }
+    if (argc < 3)
+      report_missing_player_key();
+    else if (argc > 3)
+      report_too_many_args();
+    else if (argv[2][0] < 'a' || argv[2][0] > 'c' || argv[2][1] != '\0')
+      report_invalid_player_key(argv[2]);
   } else if (argc > 2) {
-    fprintf(stderr, "error: too many arguments\n");
-    return 1;
+    report_too_many_args();
   }
   return 0;
 }
@@ -1433,8 +1629,7 @@ int dispatch(int argc, char *argv[]) {
   } else if (strcmp(argv[1], "validate") == 0) {
     return run_validate();
   } else {
-    fprintf(stderr, "error: unknown subcommand '%s'\n", argv[1]);
-    return 1;
+    report_unknown_subcommand(argv[1]);
   }
   return 0;
 }

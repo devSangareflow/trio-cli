@@ -15,6 +15,7 @@ known:
   c:
     lowest: 0
     highest: 0
+trios:
   b:
   c:
 board: 3 7 11 2 8 5 10 1 6
