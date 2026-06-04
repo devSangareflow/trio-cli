@@ -619,6 +619,49 @@ void print_known(const struct PlayerState *player) {
 }
 
 /**
+ * Prints a full TRIO stream of the current game state to stdout
+ *
+ * @param game  The game state to print
+ */
+void print_trio_stream(const struct GameState *game) {
+  printf("players:\n");
+  for (int p = 0; p < 3; p++)
+    printf("  %c: %s\n", 'a' + p, game->players[p].name);
+  printf("current: %c\n", 'a' + game->current);
+  printf("turn:\n");
+  for (int a = 0; a < game->turn.num_actions; a++)
+    printf("  - %s\n", game->turn.actions[a]);
+  printf("board_state:");
+  for (int c = 0; c < 9; c++)
+    printf(" %c", game->board.state[c]);
+  printf("\n");
+  printf("known:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:\n", 'a' + p);
+    printf("    lowest: %d\n", game->players[p].known_lowest);
+    printf("    highest: %d\n", game->players[p].known_highest);
+  }
+  printf("trios:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:", 'a' + p);
+    for (int t = 0; t < game->players[p].num_trios; t++)
+      printf(" %d", game->players[p].trios[t]);
+    printf("\n");
+  }
+  printf("board:");
+  for (int c = 0; c < 9; c++)
+    printf(" %d", game->board.cards[c]);
+  printf("\n");
+  printf("hands:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:", 'a' + p);
+    for (int c = 0; c < game->players[p].hand_size; c++)
+      printf(" %d", game->players[p].hand[c]);
+    printf("\n");
+  }
+}
+
+/**
  * Prints the help message
  */
 void print_help(void) {
@@ -631,6 +674,7 @@ void print_help(void) {
   printf("Subcommands:\n");
   printf("  board        print the board\n");
   printf("  current      print the current player\n");
+  printf("  flip <1-9>   flip a board card\n");
   printf("  hand <a|b|c> print the hand of a player\n");
   printf("  help         print this help\n");
   printf("  init         generate a TRIO stream from an INIT stream\n");
@@ -959,6 +1003,42 @@ void report_turn_values_mismatch(int v0, int v1) {
  */
 void report_wrong_card_count(int v, int count) {
   fprintf(stderr, "error: value %d appears %d times (expected 3)\n", v, count);
+  exit(1);
+}
+
+/**
+ * Reports a "missing board position" error and exits
+ */
+void report_missing_board_position(void) {
+  fprintf(stderr, "error: missing board position\n");
+  exit(1);
+}
+
+/**
+ * Reports an "invalid board position" error and exits
+ *
+ * @param pos  The invalid position string
+ */
+void report_invalid_board_position(const char *pos) {
+  fprintf(stderr, "error: invalid board position '%s'\n", pos);
+  exit(1);
+}
+
+/**
+ * Reports a "board position already taken" error and exits
+ *
+ * @param pos  The 1-based board position
+ */
+void report_board_position_already_taken(int pos) {
+  fprintf(stderr, "error: board position %d is already taken\n", pos);
+  exit(1);
+}
+
+/**
+ * Reports a "turn is full" error and exits
+ */
+void report_turn_full(void) {
+  fprintf(stderr, "error: turn already has 2 actions\n");
   exit(1);
 }
 
@@ -1423,6 +1503,25 @@ void print_trio_file(const struct GameState *game) {
 }
 
 /**
+ * Runs the flip subcommand
+ *
+ * @param pos  The 1-based board position to flip
+ */
+void run_flip(int pos) {
+  struct AppState app;
+  read_trio_stream(&app);
+  struct GameState *game = &app.game;
+  if (game->board.state[pos - 1] == '_')
+    report_board_position_already_taken(pos);
+  if (game->board.state[pos - 1] == '?')
+    game->board.state[pos - 1] = 'K';
+  snprintf(game->turn.actions[game->turn.num_actions], MAX_LINE,
+           "board %d", pos);
+  ++game->turn.num_actions;
+  print_trio_stream(game);
+}
+
+/**
  * Runs the init subcommand
  */
 void run_init(void) {
@@ -1561,6 +1660,13 @@ int check_args(int argc, char *argv[]) {
       report_too_many_args();
     else if (argv[2][0] < 'a' || argv[2][0] > 'c' || argv[2][1] != '\0')
       report_invalid_player_key(argv[2]);
+  } else if (strcmp(argv[1], "flip") == 0) {
+    if (argc < 3)
+      report_missing_board_position();
+    else if (argc > 3)
+      report_too_many_args();
+    else if (argv[2][0] < '1' || argv[2][0] > '9' || argv[2][1] != '\0')
+      report_invalid_board_position(argv[2]);
   } else if (argc > 2) {
     report_too_many_args();
   }
@@ -1593,6 +1699,8 @@ int dispatch(int argc, char *argv[]) {
     run_winner();
   } else if (strcmp(argv[1], "known") == 0) {
     run_known();
+  } else if (strcmp(argv[1], "flip") == 0) {
+    run_flip(argv[2][0] - '0');
   } else if (strcmp(argv[1], "hand") == 0) {
     run_hand(argv[2][0]);
   } else if (strcmp(argv[1], "view") == 0) {

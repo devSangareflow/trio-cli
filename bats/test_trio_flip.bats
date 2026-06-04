@@ -1,0 +1,37 @@
+bats_require_minimum_version 1.5.0
+
+setup() {
+  load 'bats-support/load'
+  load 'bats-assert/load'
+  TRIO=$BATS_TEST_DIRNAME/../bin/trio
+  EXAMPLES=$BATS_TEST_DIRNAME/../examples
+}
+
+@test "trio flip 5 < game01.trio produces expected TRIO stream" {
+  run $TRIO flip 5 < $EXAMPLES/game01.trio
+  assert_output "$(cat $EXAMPLES/game01_after_flip_5.trio)"
+}
+
+@test "trio flip without position prints error on stderr" {
+  run --separate-stderr $TRIO flip
+  assert_failure 1
+  assert_stderr --partial "error: missing board position"
+}
+
+@test "trio flip with invalid position prints error on stderr" {
+  run --separate-stderr $TRIO flip x
+  assert_failure 1
+  assert_stderr --partial "error: invalid board position 'x'"
+}
+
+@test "trio flip with out-of-range position prints error on stderr" {
+  run --separate-stderr $TRIO flip 0
+  assert_failure 1
+  assert_stderr --partial "error: invalid board position '0'"
+}
+
+@test "trio flip on taken position prints error on stderr" {
+  run --separate-stderr $TRIO flip 3 < $EXAMPLES/game02.trio
+  assert_failure 1
+  assert_stderr --partial "error: board position 3 is already taken"
+}
