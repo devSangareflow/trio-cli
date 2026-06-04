@@ -672,6 +672,7 @@ void print_help(void) {
   printf("If no subcommand is provided, this help is printed.\n");
   printf("\n");
   printf("Subcommands:\n");
+  printf("  ask <a|b|c> <lowest|highest>  ask a player to reveal a card\n");
   printf("  board        print the board\n");
   printf("  current      print the current player\n");
   printf("  flip <1-9>   flip a board card\n");
@@ -1003,6 +1004,24 @@ void report_turn_values_mismatch(int v0, int v1) {
  */
 void report_wrong_card_count(int v, int count) {
   fprintf(stderr, "error: value %d appears %d times (expected 3)\n", v, count);
+  exit(1);
+}
+
+/**
+ * Reports a "missing direction" error and exits
+ */
+void report_missing_direction(void) {
+  fprintf(stderr, "error: missing direction\n");
+  exit(1);
+}
+
+/**
+ * Reports an "invalid direction" error and exits
+ *
+ * @param dir  The invalid direction string
+ */
+void report_invalid_direction(const char *dir) {
+  fprintf(stderr, "error: invalid direction '%s'\n", dir);
   exit(1);
 }
 
@@ -1521,6 +1540,28 @@ void insert_trio(struct GameState *game, int p, int value) {
 }
 
 /**
+ * Runs the ask subcommand
+ *
+ * @param player     The player key to ask (a, b, or c)
+ * @param direction  The direction to reveal ("lowest" or "highest")
+ */
+void run_ask(char player, const char *direction) {
+  struct AppState app;
+  read_trio_stream(&app);
+  struct GameState *game = &app.game;
+  int p = player - 'a';
+  bool is_lowest = strcmp(direction, "lowest") == 0;
+  snprintf(game->turn.actions[game->turn.num_actions], MAX_LINE,
+           "%c %s", player, direction);
+  ++game->turn.num_actions;
+  if (is_lowest)
+    ++game->players[p].known_lowest;
+  else
+    ++game->players[p].known_highest;
+  print_trio_stream(game);
+}
+
+/**
  * Runs the flip subcommand
  *
  * @param pos  The 1-based board position to flip
@@ -1708,6 +1749,17 @@ int check_args(int argc, char *argv[]) {
       report_too_many_args();
     else if (argv[2][0] < '1' || argv[2][0] > '9' || argv[2][1] != '\0')
       report_invalid_board_position(argv[2]);
+  } else if (strcmp(argv[1], "ask") == 0) {
+    if (argc < 3)
+      report_missing_player_key();
+    else if (argv[2][0] < 'a' || argv[2][0] > 'c' || argv[2][1] != '\0')
+      report_invalid_player_key(argv[2]);
+    else if (argc < 4)
+      report_missing_direction();
+    else if (argc > 4)
+      report_too_many_args();
+    else if (strcmp(argv[3], "lowest") != 0 && strcmp(argv[3], "highest") != 0)
+      report_invalid_direction(argv[3]);
   } else if (argc > 2) {
     report_too_many_args();
   }
@@ -1740,6 +1792,8 @@ int dispatch(int argc, char *argv[]) {
     run_winner();
   } else if (strcmp(argv[1], "known") == 0) {
     run_known();
+  } else if (strcmp(argv[1], "ask") == 0) {
+    run_ask(argv[2][0], argv[3]);
   } else if (strcmp(argv[1], "flip") == 0) {
     run_flip(argv[2][0] - '0');
   } else if (strcmp(argv[1], "hand") == 0) {

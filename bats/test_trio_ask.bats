@@ -1,0 +1,37 @@
+bats_require_minimum_version 1.5.0
+
+setup() {
+  load 'bats-support/load'
+  load 'bats-assert/load'
+  TRIO=$BATS_TEST_DIRNAME/../bin/trio
+  EXAMPLES=$BATS_TEST_DIRNAME/../examples
+}
+
+@test "trio ask b lowest < game01.trio produces expected TRIO stream" {
+  run $TRIO ask b lowest < $EXAMPLES/game01.trio
+  assert_output "$(cat $EXAMPLES/game01_after_ask_b_lowest.trio)"
+}
+
+@test "trio ask without player key prints error on stderr" {
+  run --separate-stderr $TRIO ask
+  assert_failure 1
+  assert_stderr --partial "error: missing player key"
+}
+
+@test "trio ask with invalid player key prints error on stderr" {
+  run --separate-stderr $TRIO ask d lowest
+  assert_failure 1
+  assert_stderr --partial "error: invalid player key 'd'"
+}
+
+@test "trio ask without direction prints error on stderr" {
+  run --separate-stderr $TRIO ask b
+  assert_failure 1
+  assert_stderr --partial "error: missing direction"
+}
+
+@test "trio ask with invalid direction prints error on stderr" {
+  run --separate-stderr $TRIO ask b middle
+  assert_failure 1
+  assert_stderr --partial "error: invalid direction 'middle'"
+}
