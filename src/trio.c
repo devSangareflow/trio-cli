@@ -1515,13 +1515,21 @@ void run_flip(int pos) {
     report_board_position_already_taken(pos);
   if (game->board.state[pos - 1] == '?')
     game->board.state[pos - 1] = 'K';
-  snprintf(game->turn.actions[game->turn.num_actions], MAX_LINE,
-           "board %d", pos);
-  ++game->turn.num_actions;
-  if (game->turn.num_actions == 2) {
+  if (game->turn.num_actions < 2) {
+    snprintf(game->turn.actions[game->turn.num_actions], MAX_LINE,
+             "board %d", pos);
+    ++game->turn.num_actions;
+    if (game->turn.num_actions == 2) {
+      int v0 = get_action_value(game, game->turn.actions, 0);
+      int v1 = get_action_value(game, game->turn.actions, 1);
+      if (v0 != v1) {
+        game->turn.num_actions = 0;
+        game->current = (game->current + 1) % 3;
+      }
+    }
+  } else {
     int v0 = get_action_value(game, game->turn.actions, 0);
-    int v1 = get_action_value(game, game->turn.actions, 1);
-    if (v0 != v1) {
+    if (game->board.cards[pos - 1] != v0) {
       game->turn.num_actions = 0;
       game->current = (game->current + 1) % 3;
     }
