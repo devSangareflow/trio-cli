@@ -969,60 +969,52 @@ void report_wrong_card_count(int v, int count) {
  * Validates that all board_state values are '?', 'K', or '_'
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_board_state_values(const struct GameState *game) {
+void validate_board_state_values(const struct GameState *game) {
   for (int c = 0; c < 9; c++) {
     char s = game->board.state[c];
     if (s != '?' && s != 'K' && s != '_')
       report_invalid_board_state_value(s);
   }
-  return true;
 }
 
 /**
  * Validates that all board card values are between 1 and 12
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_board_values(const struct GameState *game) {
+void validate_board_values(const struct GameState *game) {
   for (int c = 0; c < 9; c++) {
     int v = game->board.cards[c];
     if (game->board.state[c] != '_' && (v < 1 || v > 12))
       report_invalid_board_value(v);
   }
-  return true;
 }
 
 /**
  * Validates that each player's trios list is sorted in ascending order
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_trios_sorted(const struct GameState *game) {
+void validate_trios_sorted(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
     for (int t = 1; t < game->players[p].num_trios; t++)
       if (game->players[p].trios[t] < game->players[p].trios[t - 1])
         report_trios_not_sorted(p);
-  return true;
 }
 
 /**
  * Validates that all trios values are between 1 and 12
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_trios_values(const struct GameState *game) {
+void validate_trios_values(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
     for (int t = 0; t < game->players[p].num_trios; t++) {
       int v = game->players[p].trios[t];
       if (v < 1 || v > 12)
         report_invalid_trios_value(v);
     }
-  return true;
 }
 
 /**
@@ -1030,9 +1022,8 @@ bool validate_trios_values(const struct GameState *game) {
  * and do not exceed the player's hand size
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_known_values(const struct GameState *game) {
+void validate_known_values(const struct GameState *game) {
   for (int p = 0; p < 3; p++) {
     int lo = game->players[p].known_lowest;
     int hi = game->players[p].known_highest;
@@ -1046,53 +1037,47 @@ bool validate_known_values(const struct GameState *game) {
     else if (hi > sz)
       report_known_highest_exceeds_hand(p, hi, sz);
   }
-  return true;
 }
 
 /**
  * Validates that each player's hand is sorted in ascending order
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_hand_sorted(const struct GameState *game) {
+void validate_hand_sorted(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
     for (int c = 1; c < game->players[p].hand_size; c++)
       if (game->players[p].hand[c] < game->players[p].hand[c - 1])
         report_hand_not_sorted(p);
-  return true;
 }
 
 /**
  * Validates that all hand card values are between 1 and 12
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_hand_values(const struct GameState *game) {
+void validate_hand_values(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
     for (int c = 0; c < game->players[p].hand_size; c++) {
       int v = game->players[p].hand[c];
       if (v < 1 || v > 12)
         report_invalid_hand_value(v);
     }
-  return true;
 }
 
 /**
  * Validates the value types of all fields
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_value_types(const struct GameState *game) {
-  return validate_board_state_values(game)
-      && validate_board_values(game)
-      && validate_trios_values(game)
-      && validate_trios_sorted(game)
-      && validate_hand_values(game)
-      && validate_hand_sorted(game)
-      && validate_known_values(game);
+void validate_value_types(const struct GameState *game) {
+  validate_board_state_values(game);
+  validate_board_values(game);
+  validate_trios_values(game);
+  validate_trios_sorted(game);
+  validate_hand_values(game);
+  validate_hand_sorted(game);
+  validate_known_values(game);
 }
 
 /**
@@ -1147,37 +1132,32 @@ bool is_valid_turn_action(const char *action) {
  * Validates that 2 turn actions reveal cards of the same value
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_turn_values(const struct GameState *game) {
-  if (game->turn.num_actions < 2) return true;
+void validate_turn_values(const struct GameState *game) {
+  if (game->turn.num_actions < 2) return;
   int v0 = get_action_value(game, game->turn.actions, 0);
   int v1 = get_action_value(game, game->turn.actions, 1);
   if (v0 != v1)
     report_turn_values_mismatch(v0, v1);
-  return true;
 }
 
 /**
  * Validates the format of each turn action
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_turn_actions(const struct GameState *game) {
+void validate_turn_actions(const struct GameState *game) {
   for (int a = 0; a < game->turn.num_actions; a++)
     if (!is_valid_turn_action(game->turn.actions[a]))
       report_invalid_turn_action(game->turn.actions[a]);
-  return true;
 }
 
 /**
  * Validates the structure of the known section
  *
  * @param parsing  The parsing state to validate
- * @return         true if valid, false otherwise
  */
-bool validate_known_structure(const struct ParsingState *parsing) {
+void validate_known_structure(const struct ParsingState *parsing) {
   for (int p = 0; p < 3; p++) {
     if (parsing->known_lowest_count[p] == 0)
       report_known_missing_lowest(p);
@@ -1188,16 +1168,14 @@ bool validate_known_structure(const struct ParsingState *parsing) {
     else if (parsing->known_highest_count[p] > 1)
       report_known_duplicate_highest(p);
   }
-  return true;
 }
 
 /**
  * Validates that all mandatory fields are present and not duplicated
  *
  * @param parsing  The parsing state to validate
- * @return         true if valid, false otherwise
  */
-bool validate_fields(const struct ParsingState *parsing) {
+void validate_fields(const struct ParsingState *parsing) {
   static const char *field_names[] = {
     "players", "current", "turn", "board_state",
     "known", "trios", "board", "hands"
@@ -1212,43 +1190,37 @@ bool validate_fields(const struct ParsingState *parsing) {
     else if (parsing->seen_fields[f] > 1)
       report_duplicate_field(field_types[f], field_names[f]);
   }
-  return true;
 }
 
 /**
  * Validates that all player names are unique
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_unique_player_names(const struct GameState *game) {
+void validate_unique_player_names(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
     for (int q = p + 1; q < 3; q++)
       if (strcmp(game->players[p].name, game->players[q].name) == 0)
         report_duplicate_player_name(game->players[p].name);
-  return true;
 }
 
 /**
  * Validates that all player names are non-empty
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_player_names(const struct GameState *game) {
+void validate_player_names(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
     if (game->players[p].name[0] == '\0')
       report_empty_player_name(p);
-  return true;
 }
 
 /**
  * Validates that section entries use the correct player keys
  *
  * @param parsing  The parsing state to validate
- * @return         true if valid, false otherwise
  */
-bool validate_section_keys(const struct ParsingState *parsing) {
+void validate_section_keys(const struct ParsingState *parsing) {
   if (parsing->players_wrong_key)
     report_wrong_section_key("players", parsing->players_expected_key,
                              parsing->players_wrong_key);
@@ -1258,16 +1230,14 @@ bool validate_section_keys(const struct ParsingState *parsing) {
   if (parsing->hands_wrong_key)
     report_wrong_section_key("hands", parsing->hands_expected_key,
                              parsing->hands_wrong_key);
-  return true;
 }
 
 /**
  * Validates that all sections have the correct number of entries
  *
  * @param parsing  The parsing state to validate
- * @return         true if valid, false otherwise
  */
-bool validate_entry_counts(const struct ParsingState *parsing) {
+void validate_entry_counts(const struct ParsingState *parsing) {
   if (parsing->num_players_entries != 3)
     report_wrong_count("players section", "entries", 3);
   if (parsing->num_trios_entries != 3)
@@ -1278,19 +1248,16 @@ bool validate_entry_counts(const struct ParsingState *parsing) {
     report_wrong_count("board", "values", 9);
   if (parsing->num_board_state_values != 9)
     report_wrong_count("board_state", "values", 9);
-  return true;
 }
 
 /**
  * Validates that the current player key is valid
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_current(const struct GameState *game) {
+void validate_current(const struct GameState *game) {
   if (game->current < 0 || game->current > 2)
     report_invalid_current_key(game->current);
-  return true;
 }
 
 /**
@@ -1298,9 +1265,8 @@ bool validate_current(const struct GameState *game) {
  * hands, active board positions, and completed trios
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_card_counts(const struct GameState *game) {
+void validate_card_counts(const struct GameState *game) {
   for (int v = 1; v <= 12; v++) {
     int count = 0;
     for (int p = 0; p < 3; p++)
@@ -1315,16 +1281,14 @@ bool validate_card_counts(const struct GameState *game) {
     if (count != 3)
       report_wrong_card_count(v, count);
   }
-  return true;
 }
 
 /**
  * Validates that each taken board position matches a collected trio value
  *
  * @param game  The game state to validate
- * @return      true if valid, false otherwise
  */
-bool validate_taken_board_positions(const struct GameState *game) {
+void validate_taken_board_positions(const struct GameState *game) {
   for (int c = 0; c < 9; c++) {
     if (game->board.state[c] != '_') continue;
     int v = game->board.cards[c];
@@ -1335,7 +1299,6 @@ bool validate_taken_board_positions(const struct GameState *game) {
     if (!found)
       report_taken_board_not_in_trios(c + 1, v);
   }
-  return true;
 }
 
 /**
@@ -1344,19 +1307,19 @@ bool validate_taken_board_positions(const struct GameState *game) {
  * @param app  The app state to validate
  * @return     true if valid, false otherwise
  */
-bool validate_game_state(const struct AppState *app) {
-  return validate_fields(&app->parsing)
-      && validate_entry_counts(&app->parsing)
-      && validate_player_names(&app->game)
-      && validate_unique_player_names(&app->game)
-      && validate_section_keys(&app->parsing)
-      && validate_known_structure(&app->parsing)
-      && validate_value_types(&app->game)
-      && validate_turn_actions(&app->game)
-      && validate_turn_values(&app->game)
-      && validate_current(&app->game)
-      && validate_taken_board_positions(&app->game)
-      && validate_card_counts(&app->game);
+void validate_game_state(const struct AppState *app) {
+  validate_fields(&app->parsing);
+  validate_entry_counts(&app->parsing);
+  validate_player_names(&app->game);
+  validate_unique_player_names(&app->game);
+  validate_section_keys(&app->parsing);
+  validate_known_structure(&app->parsing);
+  validate_value_types(&app->game);
+  validate_turn_actions(&app->game);
+  validate_turn_values(&app->game);
+  validate_current(&app->game);
+  validate_taken_board_positions(&app->game);
+  validate_card_counts(&app->game);
 }
 
 // Subcommands
