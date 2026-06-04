@@ -624,7 +624,8 @@ void print_known(const struct PlayerState *player) {
 void print_help(void) {
   printf("Usage: trio [<subcommand>]\n");
   printf("\n");
-  printf("Reads a game state from stdin and prints the result on stdout.\n");
+  printf("Reads a stream (either INIT or TRIO) from stdin and\n");
+  printf("reports a result on stdout.\n");
   printf("If no subcommand is provided, this help is printed.\n");
   printf("\n");
   printf("Subcommands:\n");
@@ -632,14 +633,14 @@ void print_help(void) {
   printf("  current      print the current player\n");
   printf("  hand <a|b|c> print the hand of a player\n");
   printf("  help         print this help\n");
-  printf("  init         generate an initial .trio file from a .init file\n");
+  printf("  init         generate a TRIO stream from an INIT stream\n");
   printf("  known        print the known cards per player\n");
   printf("  players      print the players\n");
   printf("  score        print the scores\n");
   printf("  trios        print the collected trios\n");
   printf("  turn         print the current turn actions\n");
-  printf("  validate     validate the game state from stdin\n");
-  printf("  view <a|b|c> print the view of a player\n");
+  printf("  validate     validate a TRIO stream\n");
+  printf("  view <a|b|c> generate a VIEW stream for a player\n");
   printf("  winner       print the winner\n");
 }
 
