@@ -371,6 +371,8 @@ void parse_section_line(struct AppState *app,
 void init_game_state(struct GameState *game) {
   game->current = 0;
   game->turn.num_actions = 0;
+  for (int c = 0; c < 9; c++)
+    game->board.state[c] = '?';
   for (int p = 0; p < 3; p++) {
     game->players[p].num_trios = 0;
     game->players[p].hand_size = 0;
@@ -473,15 +475,6 @@ void read_game_state(struct AppState *app) {
  * @param player  The player state to print from
  */
 void print_player(const struct PlayerState *player) {
-  printf("%s\n", player->name);
-}
-
-/**
- * Prints the name of the current player
- *
- * @param player  The current player state
- */
-void print_current(const struct PlayerState *player) {
   printf("%s\n", player->name);
 }
 
@@ -619,6 +612,103 @@ void print_known(const struct PlayerState *player) {
 }
 
 /**
+ * Prints the "players:" section, listing each player's key and name
+ *
+ * @param game  The game state to print from
+ */
+void print_players_section(const struct GameState *game) {
+  printf("players:\n");
+  for (int p = 0; p < 3; p++)
+    printf("  %c: %s\n", 'a' + p, game->players[p].name);
+}
+
+/**
+ * Prints the "turn:" section, listing the actions taken so far this turn
+ *
+ * @param game  The game state to print from
+ */
+void print_turn_section(const struct GameState *game) {
+  printf("turn:\n");
+  for (int a = 0; a < game->turn.num_actions; a++)
+    printf("  - %s\n", game->turn.actions[a]);
+}
+
+/**
+ * Prints the "known:" section, listing each player's known lowest/highest counts
+ *
+ * @param game  The game state to print from
+ */
+void print_known_section(const struct GameState *game) {
+  printf("known:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:\n", 'a' + p);
+    printf("    lowest: %d\n", game->players[p].known_lowest);
+    printf("    highest: %d\n", game->players[p].known_highest);
+  }
+}
+
+/**
+ * Prints the "trios:" section, listing each player's collected trio values
+ *
+ * @param game  The game state to print from
+ */
+void print_trios_section(const struct GameState *game) {
+  printf("trios:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:", 'a' + p);
+    for (int t = 0; t < game->players[p].num_trios; t++)
+      printf(" %d", game->players[p].trios[t]);
+    printf("\n");
+  }
+}
+
+/**
+ * Prints the "board:" line, listing the value of every card on the board
+ *
+ * @param board  The board state to print from
+ */
+void print_raw_board_line(const struct BoardState *board) {
+  printf("board:");
+  for (int c = 0; c < 9; c++)
+    printf(" %d", board->cards[c]);
+  printf("\n");
+}
+
+/**
+ * Prints the "hands:" section, listing the full hand of each player
+ *
+ * @param game  The game state to print from
+ */
+void print_raw_hands_section(const struct GameState *game) {
+  printf("hands:\n");
+  for (int p = 0; p < 3; p++) {
+    printf("  %c:", 'a' + p);
+    for (int c = 0; c < game->players[p].hand_size; c++)
+      printf(" %d", game->players[p].hand[c]);
+    printf("\n");
+  }
+}
+
+/**
+ * Prints a full TRIO stream of the current game state to stdout
+ *
+ * @param game  The game state to print
+ */
+void print_trio_stream(const struct GameState *game) {
+  print_players_section(game);
+  printf("current: %c\n", 'a' + game->current);
+  print_turn_section(game);
+  printf("board_state:");
+  for (int c = 0; c < 9; c++)
+    printf(" %c", game->board.state[c]);
+  printf("\n");
+  print_known_section(game);
+  print_trios_section(game);
+  print_raw_board_line(&game->board);
+  print_raw_hands_section(game);
+}
+
+/**
  * Prints the help message
  */
 void print_help(void) {
@@ -629,8 +719,10 @@ void print_help(void) {
   printf("If no subcommand is provided, this help is printed.\n");
   printf("\n");
   printf("Subcommands:\n");
+  printf("  ask <a|b|c> <lowest|highest>  ask a player to reveal a card\n");
   printf("  board        print the board\n");
   printf("  current      print the current player\n");
+  printf("  flip <1-9>   flip a board card\n");
   printf("  hand <a|b|c> print the hand of a player\n");
   printf("  help         print this help\n");
   printf("  init         generate a TRIO stream from an INIT stream\n");
@@ -959,6 +1051,60 @@ void report_turn_values_mismatch(int v0, int v1) {
  */
 void report_wrong_card_count(int v, int count) {
   fprintf(stderr, "error: value %d appears %d times (expected 3)\n", v, count);
+  exit(1);
+}
+
+/**
+ * Reports a "missing direction" error and exits
+ */
+void report_missing_direction(void) {
+  fprintf(stderr, "error: missing direction\n");
+  exit(1);
+}
+
+/**
+ * Reports an "invalid direction" error and exits
+ *
+ * @param dir  The invalid direction string
+ */
+void report_invalid_direction(const char *dir) {
+  fprintf(stderr, "error: invalid direction '%s'\n", dir);
+  exit(1);
+}
+
+/**
+ * Reports a "missing board position" error and exits
+ */
+void report_missing_board_position(void) {
+  fprintf(stderr, "error: missing board position\n");
+  exit(1);
+}
+
+/**
+ * Reports an "invalid board position" error and exits
+ *
+ * @param pos  The invalid position string
+ */
+void report_invalid_board_position(const char *pos) {
+  fprintf(stderr, "error: invalid board position '%s'\n", pos);
+  exit(1);
+}
+
+/**
+ * Reports a "board position already taken" error and exits
+ *
+ * @param pos  The 1-based board position
+ */
+void report_board_position_already_taken(int pos) {
+  fprintf(stderr, "error: board position %d is already taken\n", pos);
+  exit(1);
+}
+
+/**
+ * Reports a "turn is full" error and exits
+ */
+void report_turn_full(void) {
+  fprintf(stderr, "error: turn already has 2 actions\n");
   exit(1);
 }
 
@@ -1336,90 +1482,259 @@ void read_trio_stream(struct AppState *app) {
 }
 
 /**
- * Prints a player view (.trio.view format) of the game state
+ * Prints the "board:" line of a .trio.view stream: revealed cards show their
+ * value, while hidden or taken positions show their state symbol ('?' or '_')
+ *
+ * @param board  The board state to print from
+ */
+void print_view_board_line(const struct BoardState *board) {
+  printf("board:");
+  for (int c = 0; c < 9; c++) {
+    if (board->state[c] == 'K')
+      printf(" %d", board->cards[c]);
+    else
+      printf(" %c", board->state[c]);
+  }
+  printf("\n");
+}
+
+/**
+ * Prints a single player's hand line of a .trio.view stream: the full hand if
+ * printed for its own owner, or only the publicly known lowest/highest cards
+ * (with '?' for the hidden cards in between) otherwise
+ *
+ * @param player    The player state to print from
+ * @param key       The player's key ('a', 'b', or 'c')
+ * @param is_owner  Whether the hand belongs to the player viewing the stream
+ */
+void print_view_hand_line(const struct PlayerState *player, char key,
+                          bool is_owner) {
+  printf("  %c:", key);
+  if (is_owner) {
+    for (int c = 0; c < player->hand_size; c++)
+      printf(" %d", player->hand[c]);
+  } else {
+    int lo = player->known_lowest;
+    int hi = player->known_highest;
+    int sz = player->hand_size;
+    for (int c = 0; c < lo; c++)
+      printf(" %d", player->hand[c]);
+    for (int c = 0; c < sz - lo - hi; c++)
+      printf(" ?");
+    for (int c = sz - hi; c < sz; c++)
+      printf(" %d", player->hand[c]);
+  }
+  printf("\n");
+}
+
+/**
+ * Prints a player view (.trio.view stream) of the game state
  *
  * @param game    The game state to print
  * @param viewer  The index of the viewing player (0=a, 1=b, 2=c)
  */
-void print_view_file(const struct GameState *game, int viewer) {
-  printf("players:\n");
-  for (int p = 0; p < 3; p++)
-    printf("  %c: %s\n", 'a' + p, game->players[p].name);
+void print_view_stream(const struct GameState *game, int viewer) {
+  print_players_section(game);
   printf("current: %c\n", 'a' + game->current);
-  printf("turn:\n");
-  for (int a = 0; a < game->turn.num_actions; a++)
-    printf("  - %s\n", game->turn.actions[a]);
-  printf("trios:\n");
-  for (int p = 0; p < 3; p++) {
-    printf("  %c:", 'a' + p);
-    for (int t = 0; t < game->players[p].num_trios; t++)
-      printf(" %d", game->players[p].trios[t]);
-    printf("\n");
-  }
-  printf("board:");
-  for (int c = 0; c < 9; c++) {
-    if (game->board.state[c] == 'K')
-      printf(" %d", game->board.cards[c]);
-    else
-      printf(" %c", game->board.state[c]);
-  }
-  printf("\n");
+  print_turn_section(game);
+  print_trios_section(game);
+  print_view_board_line(&game->board);
   printf("hands:\n");
-  for (int p = 0; p < 3; p++) {
-    printf("  %c:", 'a' + p);
-    if (p == viewer) {
-      for (int c = 0; c < game->players[p].hand_size; c++)
-        printf(" %d", game->players[p].hand[c]);
-    } else {
-      int lo = game->players[p].known_lowest;
-      int hi = game->players[p].known_highest;
-      int sz = game->players[p].hand_size;
-      for (int c = 0; c < lo; c++)
-        printf(" %d", game->players[p].hand[c]);
-      for (int c = 0; c < sz - lo - hi; c++)
-        printf(" ?");
-      for (int c = sz - hi; c < sz; c++)
-        printf(" %d", game->players[p].hand[c]);
+  for (int p = 0; p < 3; p++)
+    print_view_hand_line(&game->players[p], 'a' + p, p == viewer);
+}
+
+/**
+ * Inserts a trio value into a player's trios list in sorted order
+ *
+ * @param game   The game state to update
+ * @param p      The player index (0=a, 1=b, 2=c)
+ * @param value  The trio value to insert
+ */
+void insert_trio(struct GameState *game, int p, int value) {
+  int n = game->players[p].num_trios;
+  int i = n;
+  while (i > 0 && game->players[p].trios[i - 1] > value) {
+    game->players[p].trios[i] = game->players[p].trios[i - 1];
+    --i;
+  }
+  game->players[p].trios[i] = value;
+  ++game->players[p].num_trios;
+}
+
+/**
+ * Returns true if two turn actions target the same player and direction
+ * (e.g., both "b lowest"), false otherwise
+ *
+ * @param a  The first turn action
+ * @param b  The second turn action
+ * @return   true if both actions target the same player and direction
+ */
+bool same_player_action(const char *a, const char *b) {
+  return a[0] == b[0] && strcmp(a + 2, b + 2) == 0;
+}
+
+/**
+ * Returns the known-card count remaining after collecting `count` cards from
+ * that end of the hand: cards that were counted as known are now gone, but
+ * any further known cards shift into view and stay known, so the count never
+ * drops below 0
+ *
+ * @param known  The known-card count before collection
+ * @param count  The number of cards collected from that end of the hand
+ * @return       The known-card count after collection
+ */
+int collected_known_count(int known, int count) {
+  return known > count ? known - count : 0;
+}
+
+/**
+ * Resolves the three matching turn actions that just formed a trio: clears
+ * the board position of each "board N" action, and removes the revealed
+ * cards of each "<player> <direction>" action from that player's hand
+ * (decreasing the corresponding known counter by as many cards as were
+ * collected from that end, since the remaining known cards stay known)
+ *
+ * @param game     The game state to update
+ * @param actions  The three matching turn actions
+ */
+void collect_trio_actions(struct GameState *game,
+                          const char actions[3][MAX_LINE]) {
+  for (int i = 0; i < 3; i++) {
+    const char *action = actions[i];
+    if (strncmp(action, "board ", 6) == 0) {
+      game->board.state[action[6] - '1'] = '_';
+      continue;
     }
-    printf("\n");
+    bool first = true;
+    for (int j = 0; j < i; j++)
+      if (same_player_action(actions[j], action))
+        first = false;
+    if (!first) continue;
+    int count = 0;
+    for (int j = 0; j < 3; j++)
+      if (same_player_action(actions[j], action))
+        ++count;
+    int p = action[0] - 'a';
+    bool is_lowest = strcmp(action + 2, "lowest") == 0;
+    game->players[p].hand_size -= count;
+    if (is_lowest) {
+      for (int c = 0; c < game->players[p].hand_size; c++)
+        game->players[p].hand[c] = game->players[p].hand[c + count];
+      game->players[p].known_lowest =
+          collected_known_count(game->players[p].known_lowest, count);
+    } else {
+      game->players[p].known_highest =
+          collected_known_count(game->players[p].known_highest, count);
+    }
   }
 }
 
 /**
- * Prints a full .trio file from a game state to stdout
+ * Ends the current turn: clears the recorded actions and advances to the
+ * next player
  *
- * @param game  The game state to print
+ * @param game  The game state to update
  */
-void print_trio_file(const struct GameState *game) {
-  printf("players:\n");
-  for (int p = 0; p < 3; p++)
-    printf("  %c: %s\n", 'a' + p, game->players[p].name);
-  printf("current: %c\n", 'a' + game->current);
-  printf("turn:\n");
-  printf("board_state:");
-  for (int c = 0; c < 9; c++)
-    printf(" ?");
-  printf("\n");
-  printf("known:\n");
-  for (int p = 0; p < 3; p++) {
-    printf("  %c:\n", 'a' + p);
-    printf("    lowest: 0\n");
-    printf("    highest: 0\n");
+void end_turn(struct GameState *game) {
+  game->turn.num_actions = 0;
+  game->current = (game->current + 1) % 3;
+}
+
+/**
+ * Records the first or second action of the turn. If it is the second
+ * action, compares its revealed value to the first one's and ends the turn
+ * early on a mismatch
+ *
+ * @param game        The game state to update
+ * @param action_str  The string representation of the action to record
+ */
+void record_turn_action(struct GameState *game, const char *action_str) {
+  snprintf(game->turn.actions[game->turn.num_actions], MAX_LINE,
+           "%s", action_str);
+  ++game->turn.num_actions;
+  if (game->turn.num_actions == 2) {
+    int v0 = get_action_value(game, game->turn.actions, 0);
+    int v1 = get_action_value(game, game->turn.actions, 1);
+    if (v0 != v1)
+      end_turn(game);
   }
-  printf("trios:\n");
-  for (int p = 0; p < 3; p++)
-    printf("  %c:\n", 'a' + p);
-  printf("board:");
-  for (int c = 0; c < 9; c++)
-    printf(" %d", game->board.cards[c]);
-  printf("\n");
-  printf("hands:\n");
-  for (int p = 0; p < 3; p++) {
-    printf("  %c:", 'a' + p);
-    for (int c = 0; c < game->players[p].hand_size; c++)
-      printf(" %d", game->players[p].hand[c]);
-    printf("\n");
+}
+
+/**
+ * Resolves the third and final action of the turn: if its revealed value
+ * matches the first action's, the three actions form a trio, which gets
+ * collected; the turn ends either way
+ *
+ * @param game        The game state to update
+ * @param action_str  The string representation of the action to resolve
+ * @return            true if a trio was formed, false otherwise
+ */
+bool resolve_turn_action(struct GameState *game, const char *action_str) {
+  char actions[3][MAX_LINE];
+  memcpy(actions, game->turn.actions, sizeof(game->turn.actions));
+  snprintf(actions[2], MAX_LINE, "%s", action_str);
+  int v0 = get_action_value(game, actions, 0);
+  int v2 = get_action_value(game, actions, 2);
+  bool forms_trio = v2 == v0;
+  if (forms_trio) {
+    collect_trio_actions(game, actions);
+    insert_trio(game, game->current, v0);
   }
+  end_turn(game);
+  return forms_trio;
+}
+
+/**
+ * Runs the ask subcommand
+ *
+ * @param player     The player key to ask (a, b, or c)
+ * @param direction  The direction to reveal ("lowest" or "highest")
+ */
+void run_ask(char player, const char *direction) {
+  struct AppState app;
+  read_trio_stream(&app);
+  struct GameState *game = &app.game;
+  int p = player - 'a';
+  bool is_lowest = strcmp(direction, "lowest") == 0;
+  char action_str[MAX_LINE];
+  snprintf(action_str, MAX_LINE, "%c %s", player, direction);
+  bool bumps_known_count;
+  if (game->turn.num_actions < 2) {
+    record_turn_action(game, action_str);
+    bumps_known_count = true;
+  } else {
+    bumps_known_count = !resolve_turn_action(game, action_str);
+  }
+  if (bumps_known_count) {
+    if (is_lowest)
+      ++game->players[p].known_lowest;
+    else
+      ++game->players[p].known_highest;
+  }
+  print_trio_stream(game);
+}
+
+/**
+ * Runs the flip subcommand
+ *
+ * @param pos  The 1-based board position to flip
+ */
+void run_flip(int pos) {
+  struct AppState app;
+  read_trio_stream(&app);
+  struct GameState *game = &app.game;
+  if (game->board.state[pos - 1] == '_')
+    report_board_position_already_taken(pos);
+  if (game->board.state[pos - 1] == '?')
+    game->board.state[pos - 1] = 'K';
+  char action_str[MAX_LINE];
+  snprintf(action_str, MAX_LINE, "board %d", pos);
+  if (game->turn.num_actions < 2)
+    record_turn_action(game, action_str);
+  else
+    resolve_turn_action(game, action_str);
+  print_trio_stream(game);
 }
 
 /**
@@ -1428,7 +1743,7 @@ void print_trio_file(const struct GameState *game) {
 void run_init(void) {
   struct AppState app;
   read_game_state(&app);
-  print_trio_file(&app.game);
+  print_trio_stream(&app.game);
 }
 
 /**
@@ -1472,7 +1787,7 @@ void run_hand(char key) {
 void run_view(char key) {
   struct AppState app;
   read_trio_stream(&app);
-  print_view_file(&app.game, key - 'a');
+  print_view_stream(&app.game, key - 'a');
 }
 
 /**
@@ -1519,7 +1834,7 @@ void run_players(void) {
 void run_current(void) {
   struct AppState app;
   read_trio_stream(&app);
-  print_current(&app.game.players[app.game.current]);
+  print_player(&app.game.players[app.game.current]);
 }
 
 /**
@@ -1561,6 +1876,24 @@ int check_args(int argc, char *argv[]) {
       report_too_many_args();
     else if (argv[2][0] < 'a' || argv[2][0] > 'c' || argv[2][1] != '\0')
       report_invalid_player_key(argv[2]);
+  } else if (strcmp(argv[1], "flip") == 0) {
+    if (argc < 3)
+      report_missing_board_position();
+    else if (argc > 3)
+      report_too_many_args();
+    else if (argv[2][0] < '1' || argv[2][0] > '9' || argv[2][1] != '\0')
+      report_invalid_board_position(argv[2]);
+  } else if (strcmp(argv[1], "ask") == 0) {
+    if (argc < 3)
+      report_missing_player_key();
+    else if (argv[2][0] < 'a' || argv[2][0] > 'c' || argv[2][1] != '\0')
+      report_invalid_player_key(argv[2]);
+    else if (argc < 4)
+      report_missing_direction();
+    else if (argc > 4)
+      report_too_many_args();
+    else if (strcmp(argv[3], "lowest") != 0 && strcmp(argv[3], "highest") != 0)
+      report_invalid_direction(argv[3]);
   } else if (argc > 2) {
     report_too_many_args();
   }
@@ -1593,6 +1926,10 @@ int dispatch(int argc, char *argv[]) {
     run_winner();
   } else if (strcmp(argv[1], "known") == 0) {
     run_known();
+  } else if (strcmp(argv[1], "ask") == 0) {
+    run_ask(argv[2][0], argv[3]);
+  } else if (strcmp(argv[1], "flip") == 0) {
+    run_flip(argv[2][0] - '0');
   } else if (strcmp(argv[1], "hand") == 0) {
     run_hand(argv[2][0]);
   } else if (strcmp(argv[1], "view") == 0) {
