@@ -1101,6 +1101,16 @@ void report_board_position_already_taken(int pos) {
 }
 
 /**
+ * Reports a "player cannot ask themselves" error and exits
+ *
+ * @param player  The player key
+ */
+void report_player_cannot_ask_self(char player) {
+  fprintf(stderr, "error: player '%c' cannot ask themselves\n", player);
+  exit(1);
+}
+
+/**
  * Reports a "turn is full" error and exits
  */
 void report_turn_full(void) {
@@ -1696,6 +1706,8 @@ void run_ask(char player, const char *direction) {
   read_trio_stream(&app);
   struct GameState *game = &app.game;
   int p = player - 'a';
+  if (p == game->current)
+    report_player_cannot_ask_self(player);
   bool is_lowest = strcmp(direction, "lowest") == 0;
   char action_str[MAX_LINE];
   snprintf(action_str, MAX_LINE, "%c %s", player, direction);
