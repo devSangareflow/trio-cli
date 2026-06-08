@@ -1571,9 +1571,11 @@ void collect_trio_actions(struct GameState *game,
     if (is_lowest) {
       for (int c = 0; c < game->players[p].hand_size; c++)
         game->players[p].hand[c] = game->players[p].hand[c + count];
-      game->players[p].known_lowest = 0;
+      int known = game->players[p].known_lowest;
+      game->players[p].known_lowest = known > count ? known - count : 0;
     } else {
-      game->players[p].known_highest = 0;
+      int known = game->players[p].known_highest;
+      game->players[p].known_highest = known > count ? known - count : 0;
     }
   }
 }
@@ -1590,11 +1592,11 @@ void run_ask(char player, const char *direction) {
   struct GameState *game = &app.game;
   int p = player - 'a';
   bool is_lowest = strcmp(direction, "lowest") == 0;
-  if (is_lowest)
-    ++game->players[p].known_lowest;
-  else
-    ++game->players[p].known_highest;
   if (game->turn.num_actions < 2) {
+    if (is_lowest)
+      ++game->players[p].known_lowest;
+    else
+      ++game->players[p].known_highest;
     snprintf(game->turn.actions[game->turn.num_actions], MAX_LINE,
              "%c %s", player, direction);
     ++game->turn.num_actions;
@@ -1615,6 +1617,11 @@ void run_ask(char player, const char *direction) {
     if (v2 == v0) {
       collect_trio_actions(game, actions);
       insert_trio(game, game->current, v0);
+    } else {
+      if (is_lowest)
+        ++game->players[p].known_lowest;
+      else
+        ++game->players[p].known_highest;
     }
     game->turn.num_actions = 0;
     game->current = (game->current + 1) % 3;

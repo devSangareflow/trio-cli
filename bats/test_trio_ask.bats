@@ -52,6 +52,16 @@ setup() {
   assert_output "$(cat $EXAMPLES/game08_after_ask_c_lowest.trio)"
 }
 
+@test "trio ask c lowest < game09.trio keeps known lowest count for remaining known card" {
+  run $TRIO ask c lowest < $EXAMPLES/game09.trio
+  assert_output "$(cat $EXAMPLES/game09_after_ask_c_lowest.trio)"
+}
+
+@test "trio ask c highest < game10.trio keeps known highest count for remaining known card" {
+  run $TRIO ask c highest < $EXAMPLES/game10.trio
+  assert_output "$(cat $EXAMPLES/game10_after_ask_c_highest.trio)"
+}
+
 @test "trio ask without player key prints error on stderr" {
   run --separate-stderr $TRIO ask
   assert_failure 1
