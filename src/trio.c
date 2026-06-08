@@ -1697,18 +1697,16 @@ bool resolve_turn_action(struct GameState *game, const char *action_str) {
 }
 
 /**
- * Runs the ask subcommand
+ * Reveals a player's lowest or highest card as a turn action: records or
+ * resolves the action and updates the revealed player's known card count
  *
- * @param player     The player key to ask (a, b, or c)
+ * @param game       The game state to update
+ * @param player     The player key whose card is revealed (a, b, or c)
  * @param direction  The direction to reveal ("lowest" or "highest")
  */
-void run_ask(char player, const char *direction) {
-  struct AppState app;
-  read_trio_stream(&app);
-  struct GameState *game = &app.game;
+void reveal_player_card(struct GameState *game, char player,
+                        const char *direction) {
   int p = player - 'a';
-  if (p == game->current)
-    report_player_cannot_ask_self(player);
   bool is_lowest = strcmp(direction, "lowest") == 0;
   char action_str[MAX_LINE];
   snprintf(action_str, MAX_LINE, "%c %s", player, direction);
@@ -1725,6 +1723,21 @@ void run_ask(char player, const char *direction) {
     else
       ++game->players[p].known_highest;
   }
+}
+
+/**
+ * Runs the ask subcommand
+ *
+ * @param player     The player key to ask (a, b, or c)
+ * @param direction  The direction to reveal ("lowest" or "highest")
+ */
+void run_ask(char player, const char *direction) {
+  struct AppState app;
+  read_trio_stream(&app);
+  struct GameState *game = &app.game;
+  if (player - 'a' == game->current)
+    report_player_cannot_ask_self(player);
+  reveal_player_card(game, player, direction);
   print_trio_stream(game);
 }
 
@@ -1737,23 +1750,7 @@ void run_show(const char *direction) {
   struct AppState app;
   read_trio_stream(&app);
   struct GameState *game = &app.game;
-  int p = game->current;
-  bool is_lowest = strcmp(direction, "lowest") == 0;
-  char action_str[MAX_LINE];
-  snprintf(action_str, MAX_LINE, "%c %s", 'a' + p, direction);
-  bool bumps_known_count;
-  if (game->turn.num_actions < 2) {
-    record_turn_action(game, action_str);
-    bumps_known_count = true;
-  } else {
-    bumps_known_count = !resolve_turn_action(game, action_str);
-  }
-  if (bumps_known_count) {
-    if (is_lowest)
-      ++game->players[p].known_lowest;
-    else
-      ++game->players[p].known_highest;
-  }
+  reveal_player_card(game, 'a' + game->current, direction);
   print_trio_stream(game);
 }
 
