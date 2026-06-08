@@ -371,6 +371,8 @@ void parse_section_line(struct AppState *app,
 void init_game_state(struct GameState *game) {
   game->current = 0;
   game->turn.num_actions = 0;
+  for (int c = 0; c < 9; c++)
+    game->board.state[c] = '?';
   for (int p = 0; p < 3; p++) {
     game->players[p].num_trios = 0;
     game->players[p].hand_size = 0;
@@ -473,15 +475,6 @@ void read_game_state(struct AppState *app) {
  * @param player  The player state to print from
  */
 void print_player(const struct PlayerState *player) {
-  printf("%s\n", player->name);
-}
-
-/**
- * Prints the name of the current player
- *
- * @param player  The current player state
- */
-void print_current(const struct PlayerState *player) {
   printf("%s\n", player->name);
 }
 
@@ -619,28 +612,47 @@ void print_known(const struct PlayerState *player) {
 }
 
 /**
- * Prints a full TRIO stream of the current game state to stdout
+ * Prints the "players:" section, listing each player's key and name
  *
- * @param game  The game state to print
+ * @param game  The game state to print from
  */
-void print_trio_stream(const struct GameState *game) {
+void print_players_section(const struct GameState *game) {
   printf("players:\n");
   for (int p = 0; p < 3; p++)
     printf("  %c: %s\n", 'a' + p, game->players[p].name);
-  printf("current: %c\n", 'a' + game->current);
+}
+
+/**
+ * Prints the "turn:" section, listing the actions taken so far this turn
+ *
+ * @param game  The game state to print from
+ */
+void print_turn_section(const struct GameState *game) {
   printf("turn:\n");
   for (int a = 0; a < game->turn.num_actions; a++)
     printf("  - %s\n", game->turn.actions[a]);
-  printf("board_state:");
-  for (int c = 0; c < 9; c++)
-    printf(" %c", game->board.state[c]);
-  printf("\n");
+}
+
+/**
+ * Prints the "known:" section, listing each player's known lowest/highest counts
+ *
+ * @param game  The game state to print from
+ */
+void print_known_section(const struct GameState *game) {
   printf("known:\n");
   for (int p = 0; p < 3; p++) {
     printf("  %c:\n", 'a' + p);
     printf("    lowest: %d\n", game->players[p].known_lowest);
     printf("    highest: %d\n", game->players[p].known_highest);
   }
+}
+
+/**
+ * Prints the "trios:" section, listing each player's collected trio values
+ *
+ * @param game  The game state to print from
+ */
+void print_trios_section(const struct GameState *game) {
   printf("trios:\n");
   for (int p = 0; p < 3; p++) {
     printf("  %c:", 'a' + p);
@@ -648,10 +660,26 @@ void print_trio_stream(const struct GameState *game) {
       printf(" %d", game->players[p].trios[t]);
     printf("\n");
   }
+}
+
+/**
+ * Prints the "board:" line, listing the value of every card on the board
+ *
+ * @param board  The board state to print from
+ */
+void print_raw_board_line(const struct BoardState *board) {
   printf("board:");
   for (int c = 0; c < 9; c++)
-    printf(" %d", game->board.cards[c]);
+    printf(" %d", board->cards[c]);
   printf("\n");
+}
+
+/**
+ * Prints the "hands:" section, listing the full hand of each player
+ *
+ * @param game  The game state to print from
+ */
+void print_raw_hands_section(const struct GameState *game) {
   printf("hands:\n");
   for (int p = 0; p < 3; p++) {
     printf("  %c:", 'a' + p);
@@ -659,6 +687,25 @@ void print_trio_stream(const struct GameState *game) {
       printf(" %d", game->players[p].hand[c]);
     printf("\n");
   }
+}
+
+/**
+ * Prints a full TRIO stream of the current game state to stdout
+ *
+ * @param game  The game state to print
+ */
+void print_trio_stream(const struct GameState *game) {
+  print_players_section(game);
+  printf("current: %c\n", 'a' + game->current);
+  print_turn_section(game);
+  printf("board_state:");
+  for (int c = 0; c < 9; c++)
+    printf(" %c", game->board.state[c]);
+  printf("\n");
+  print_known_section(game);
+  print_trios_section(game);
+  print_raw_board_line(&game->board);
+  print_raw_hands_section(game);
 }
 
 /**
@@ -1435,90 +1482,66 @@ void read_trio_stream(struct AppState *app) {
 }
 
 /**
- * Prints a player view (.trio.view format) of the game state
+ * Prints the "board:" line of a .trio.view stream: revealed cards show their
+ * value, while hidden or taken positions show their state symbol ('?' or '_')
+ *
+ * @param board  The board state to print from
+ */
+void print_view_board_line(const struct BoardState *board) {
+  printf("board:");
+  for (int c = 0; c < 9; c++) {
+    if (board->state[c] == 'K')
+      printf(" %d", board->cards[c]);
+    else
+      printf(" %c", board->state[c]);
+  }
+  printf("\n");
+}
+
+/**
+ * Prints a single player's hand line of a .trio.view stream: the full hand if
+ * printed for its own owner, or only the publicly known lowest/highest cards
+ * (with '?' for the hidden cards in between) otherwise
+ *
+ * @param player    The player state to print from
+ * @param key       The player's key ('a', 'b', or 'c')
+ * @param is_owner  Whether the hand belongs to the player viewing the stream
+ */
+void print_view_hand_line(const struct PlayerState *player, char key,
+                          bool is_owner) {
+  printf("  %c:", key);
+  if (is_owner) {
+    for (int c = 0; c < player->hand_size; c++)
+      printf(" %d", player->hand[c]);
+  } else {
+    int lo = player->known_lowest;
+    int hi = player->known_highest;
+    int sz = player->hand_size;
+    for (int c = 0; c < lo; c++)
+      printf(" %d", player->hand[c]);
+    for (int c = 0; c < sz - lo - hi; c++)
+      printf(" ?");
+    for (int c = sz - hi; c < sz; c++)
+      printf(" %d", player->hand[c]);
+  }
+  printf("\n");
+}
+
+/**
+ * Prints a player view (.trio.view stream) of the game state
  *
  * @param game    The game state to print
  * @param viewer  The index of the viewing player (0=a, 1=b, 2=c)
  */
-void print_view_file(const struct GameState *game, int viewer) {
-  printf("players:\n");
-  for (int p = 0; p < 3; p++)
-    printf("  %c: %s\n", 'a' + p, game->players[p].name);
+void print_view_stream(const struct GameState *game, int viewer) {
+  print_players_section(game);
   printf("current: %c\n", 'a' + game->current);
-  printf("turn:\n");
-  for (int a = 0; a < game->turn.num_actions; a++)
-    printf("  - %s\n", game->turn.actions[a]);
-  printf("trios:\n");
-  for (int p = 0; p < 3; p++) {
-    printf("  %c:", 'a' + p);
-    for (int t = 0; t < game->players[p].num_trios; t++)
-      printf(" %d", game->players[p].trios[t]);
-    printf("\n");
-  }
-  printf("board:");
-  for (int c = 0; c < 9; c++) {
-    if (game->board.state[c] == 'K')
-      printf(" %d", game->board.cards[c]);
-    else
-      printf(" %c", game->board.state[c]);
-  }
-  printf("\n");
+  print_turn_section(game);
+  print_trios_section(game);
+  print_view_board_line(&game->board);
   printf("hands:\n");
-  for (int p = 0; p < 3; p++) {
-    printf("  %c:", 'a' + p);
-    if (p == viewer) {
-      for (int c = 0; c < game->players[p].hand_size; c++)
-        printf(" %d", game->players[p].hand[c]);
-    } else {
-      int lo = game->players[p].known_lowest;
-      int hi = game->players[p].known_highest;
-      int sz = game->players[p].hand_size;
-      for (int c = 0; c < lo; c++)
-        printf(" %d", game->players[p].hand[c]);
-      for (int c = 0; c < sz - lo - hi; c++)
-        printf(" ?");
-      for (int c = sz - hi; c < sz; c++)
-        printf(" %d", game->players[p].hand[c]);
-    }
-    printf("\n");
-  }
-}
-
-/**
- * Prints a full .trio file from a game state to stdout
- *
- * @param game  The game state to print
- */
-void print_trio_file(const struct GameState *game) {
-  printf("players:\n");
   for (int p = 0; p < 3; p++)
-    printf("  %c: %s\n", 'a' + p, game->players[p].name);
-  printf("current: %c\n", 'a' + game->current);
-  printf("turn:\n");
-  printf("board_state:");
-  for (int c = 0; c < 9; c++)
-    printf(" ?");
-  printf("\n");
-  printf("known:\n");
-  for (int p = 0; p < 3; p++) {
-    printf("  %c:\n", 'a' + p);
-    printf("    lowest: 0\n");
-    printf("    highest: 0\n");
-  }
-  printf("trios:\n");
-  for (int p = 0; p < 3; p++)
-    printf("  %c:\n", 'a' + p);
-  printf("board:");
-  for (int c = 0; c < 9; c++)
-    printf(" %d", game->board.cards[c]);
-  printf("\n");
-  printf("hands:\n");
-  for (int p = 0; p < 3; p++) {
-    printf("  %c:", 'a' + p);
-    for (int c = 0; c < game->players[p].hand_size; c++)
-      printf(" %d", game->players[p].hand[c]);
-    printf("\n");
-  }
+    print_view_hand_line(&game->players[p], 'a' + p, p == viewer);
 }
 
 /**
@@ -1678,7 +1701,7 @@ void run_flip(int pos) {
 void run_init(void) {
   struct AppState app;
   read_game_state(&app);
-  print_trio_file(&app.game);
+  print_trio_stream(&app.game);
 }
 
 /**
@@ -1722,7 +1745,7 @@ void run_hand(char key) {
 void run_view(char key) {
   struct AppState app;
   read_trio_stream(&app);
-  print_view_file(&app.game, key - 'a');
+  print_view_stream(&app.game, key - 'a');
 }
 
 /**
@@ -1769,7 +1792,7 @@ void run_players(void) {
 void run_current(void) {
   struct AppState app;
   read_trio_stream(&app);
-  print_current(&app.game.players[app.game.current]);
+  print_player(&app.game.players[app.game.current]);
 }
 
 /**
