@@ -729,6 +729,7 @@ void print_help(void) {
   printf("  known        print the known cards per player\n");
   printf("  players      print the players\n");
   printf("  score        print the scores\n");
+  printf("  show <lowest|highest>  reveal the current player's own card\n");
   printf("  trios        print the collected trios\n");
   printf("  turn         print the current turn actions\n");
   printf("  validate     validate a TRIO stream\n");
@@ -1728,6 +1729,35 @@ void run_ask(char player, const char *direction) {
 }
 
 /**
+ * Runs the show subcommand
+ *
+ * @param direction  The direction to reveal ("lowest" or "highest")
+ */
+void run_show(const char *direction) {
+  struct AppState app;
+  read_trio_stream(&app);
+  struct GameState *game = &app.game;
+  int p = game->current;
+  bool is_lowest = strcmp(direction, "lowest") == 0;
+  char action_str[MAX_LINE];
+  snprintf(action_str, MAX_LINE, "%c %s", 'a' + p, direction);
+  bool bumps_known_count;
+  if (game->turn.num_actions < 2) {
+    record_turn_action(game, action_str);
+    bumps_known_count = true;
+  } else {
+    bumps_known_count = !resolve_turn_action(game, action_str);
+  }
+  if (bumps_known_count) {
+    if (is_lowest)
+      ++game->players[p].known_lowest;
+    else
+      ++game->players[p].known_highest;
+  }
+  print_trio_stream(game);
+}
+
+/**
  * Runs the flip subcommand
  *
  * @param pos  The 1-based board position to flip
@@ -1906,6 +1936,13 @@ int check_args(int argc, char *argv[]) {
       report_too_many_args();
     else if (strcmp(argv[3], "lowest") != 0 && strcmp(argv[3], "highest") != 0)
       report_invalid_direction(argv[3]);
+  } else if (strcmp(argv[1], "show") == 0) {
+    if (argc < 3)
+      report_missing_direction();
+    else if (argc > 3)
+      report_too_many_args();
+    else if (strcmp(argv[2], "lowest") != 0 && strcmp(argv[2], "highest") != 0)
+      report_invalid_direction(argv[2]);
   } else if (argc > 2) {
     report_too_many_args();
   }
@@ -1940,6 +1977,8 @@ int dispatch(int argc, char *argv[]) {
     run_known();
   } else if (strcmp(argv[1], "ask") == 0) {
     run_ask(argv[2][0], argv[3]);
+  } else if (strcmp(argv[1], "show") == 0) {
+    run_show(argv[2]);
   } else if (strcmp(argv[1], "flip") == 0) {
     run_flip(argv[2][0] - '0');
   } else if (strcmp(argv[1], "hand") == 0) {
