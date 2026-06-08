@@ -1573,8 +1573,17 @@ void run_ask(char player, const char *direction) {
     snprintf(actions[2], MAX_LINE, "%c %s", player, direction);
     int v0 = get_action_value(game, actions, 0);
     int v2 = get_action_value(game, actions, 2);
-    if (v2 == v0)
+    if (v2 == v0) {
       insert_trio(game, game->current, v0);
+      game->players[p].hand_size -= 3;
+      if (is_lowest) {
+        for (int c = 0; c < game->players[p].hand_size; c++)
+          game->players[p].hand[c] = game->players[p].hand[c + 3];
+        game->players[p].known_lowest = 0;
+      } else {
+        game->players[p].known_highest = 0;
+      }
+    }
     game->turn.num_actions = 0;
     game->current = (game->current + 1) % 3;
   }

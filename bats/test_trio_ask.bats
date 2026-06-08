@@ -27,6 +27,11 @@ setup() {
   assert_output "$(cat $EXAMPLES/game01_after_ask_a_lowest_ask_a_lowest_ask_a_lowest.trio)"
 }
 
+@test "trio ask b lowest < game04.trio collects trio from a player's hand" {
+  run $TRIO ask b lowest < $EXAMPLES/game04.trio
+  assert_output "$(cat $EXAMPLES/game04_after_ask_b_lowest.trio)"
+}
+
 @test "trio ask without player key prints error on stderr" {
   run --separate-stderr $TRIO ask
   assert_failure 1
