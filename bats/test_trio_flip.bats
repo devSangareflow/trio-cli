@@ -70,3 +70,8 @@ setup() {
   run $TRIO flip 4 < $EXAMPLES/game05.trio
   assert_output "$(cat $EXAMPLES/game05_after_flip_4.trio)"
 }
+
+@test "trio flip 1 < game07.trio collects trio with mixed ask+ask+flip actions" {
+  run $TRIO flip 1 < $EXAMPLES/game07.trio
+  assert_output "$(cat $EXAMPLES/game07_after_flip_1.trio)"
+}
