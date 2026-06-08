@@ -1540,6 +1540,45 @@ void insert_trio(struct GameState *game, int p, int value) {
 }
 
 /**
+ * Resolves the three matching turn actions that just formed a trio: clears
+ * the board position of each "board N" action, and removes the revealed
+ * cards of each "<player> <direction>" action from that player's hand
+ * (resetting the corresponding known counter, since the cards are gone)
+ *
+ * @param game     The game state to update
+ * @param actions  The three matching turn actions
+ */
+void collect_trio_actions(struct GameState *game,
+                          const char actions[3][MAX_LINE]) {
+  for (int i = 0; i < 3; i++) {
+    const char *action = actions[i];
+    if (strncmp(action, "board ", 6) == 0) {
+      game->board.state[action[6] - '1'] = '_';
+      continue;
+    }
+    bool first = true;
+    for (int j = 0; j < i; j++)
+      if (actions[j][0] == action[0] && strcmp(actions[j] + 2, action + 2) == 0)
+        first = false;
+    if (!first) continue;
+    int count = 0;
+    for (int j = 0; j < 3; j++)
+      if (actions[j][0] == action[0] && strcmp(actions[j] + 2, action + 2) == 0)
+        ++count;
+    int p = action[0] - 'a';
+    bool is_lowest = strcmp(action + 2, "lowest") == 0;
+    game->players[p].hand_size -= count;
+    if (is_lowest) {
+      for (int c = 0; c < game->players[p].hand_size; c++)
+        game->players[p].hand[c] = game->players[p].hand[c + count];
+      game->players[p].known_lowest = 0;
+    } else {
+      game->players[p].known_highest = 0;
+    }
+  }
+}
+
+/**
  * Runs the ask subcommand
  *
  * @param player     The player key to ask (a, b, or c)
@@ -1574,15 +1613,8 @@ void run_ask(char player, const char *direction) {
     int v0 = get_action_value(game, actions, 0);
     int v2 = get_action_value(game, actions, 2);
     if (v2 == v0) {
+      collect_trio_actions(game, actions);
       insert_trio(game, game->current, v0);
-      game->players[p].hand_size -= 3;
-      if (is_lowest) {
-        for (int c = 0; c < game->players[p].hand_size; c++)
-          game->players[p].hand[c] = game->players[p].hand[c + 3];
-        game->players[p].known_lowest = 0;
-      } else {
-        game->players[p].known_highest = 0;
-      }
     }
     game->turn.num_actions = 0;
     game->current = (game->current + 1) % 3;
@@ -1616,14 +1648,15 @@ void run_flip(int pos) {
       }
     }
   } else {
-    int v0 = get_action_value(game, game->turn.actions, 0);
+    char actions[3][MAX_LINE];
+    memcpy(actions, game->turn.actions, sizeof(game->turn.actions));
+    snprintf(actions[2], MAX_LINE, "board %d", pos);
+    int v0 = get_action_value(game, actions, 0);
     if (game->board.cards[pos - 1] != v0) {
       game->turn.num_actions = 0;
       game->current = (game->current + 1) % 3;
     } else {
-      game->board.state[game->turn.actions[0][6] - '1'] = '_';
-      game->board.state[game->turn.actions[1][6] - '1'] = '_';
-      game->board.state[pos - 1] = '_';
+      collect_trio_actions(game, actions);
       insert_trio(game, game->current, v0);
       game->turn.num_actions = 0;
       game->current = (game->current + 1) % 3;
