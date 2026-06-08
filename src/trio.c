@@ -1551,20 +1551,32 @@ void run_ask(char player, const char *direction) {
   struct GameState *game = &app.game;
   int p = player - 'a';
   bool is_lowest = strcmp(direction, "lowest") == 0;
-  snprintf(game->turn.actions[game->turn.num_actions], MAX_LINE,
-           "%c %s", player, direction);
-  ++game->turn.num_actions;
   if (is_lowest)
     ++game->players[p].known_lowest;
   else
     ++game->players[p].known_highest;
-  if (game->turn.num_actions == 2) {
-    int v0 = get_action_value(game, game->turn.actions, 0);
-    int v1 = get_action_value(game, game->turn.actions, 1);
-    if (v0 != v1) {
-      game->turn.num_actions = 0;
-      game->current = (game->current + 1) % 3;
+  if (game->turn.num_actions < 2) {
+    snprintf(game->turn.actions[game->turn.num_actions], MAX_LINE,
+             "%c %s", player, direction);
+    ++game->turn.num_actions;
+    if (game->turn.num_actions == 2) {
+      int v0 = get_action_value(game, game->turn.actions, 0);
+      int v1 = get_action_value(game, game->turn.actions, 1);
+      if (v0 != v1) {
+        game->turn.num_actions = 0;
+        game->current = (game->current + 1) % 3;
+      }
     }
+  } else {
+    char actions[3][MAX_LINE];
+    memcpy(actions, game->turn.actions, sizeof(game->turn.actions));
+    snprintf(actions[2], MAX_LINE, "%c %s", player, direction);
+    int v0 = get_action_value(game, actions, 0);
+    int v2 = get_action_value(game, actions, 2);
+    if (v2 == v0)
+      insert_trio(game, game->current, v0);
+    game->turn.num_actions = 0;
+    game->current = (game->current + 1) % 3;
   }
   print_trio_stream(game);
 }
