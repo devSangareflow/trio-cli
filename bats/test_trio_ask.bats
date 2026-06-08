@@ -32,9 +32,9 @@ setup() {
   assert_output "$(cat $EXAMPLES/game04_after_ask_b_lowest.trio)"
 }
 
-@test "trio ask a lowest < game01_after_flip_5.trio ends turn on mismatch (mixed flip+ask)" {
-  run $TRIO ask a lowest < $EXAMPLES/game01_after_flip_5.trio
-  assert_output "$(cat $EXAMPLES/game01_after_flip_5_ask_a_lowest.trio)"
+@test "trio ask b lowest < game01_after_flip_5.trio ends turn on mismatch (mixed flip+ask)" {
+  run $TRIO ask b lowest < $EXAMPLES/game01_after_flip_5.trio
+  assert_output "$(cat $EXAMPLES/game01_after_flip_5_ask_b_lowest.trio)"
 }
 
 @test "trio ask b lowest < game01_after_flip_4.trio keeps turn on matching values (mixed flip+ask)" {
@@ -60,6 +60,12 @@ setup() {
 @test "trio ask c highest < game10.trio keeps known highest count for remaining known card" {
   run $TRIO ask c highest < $EXAMPLES/game10.trio
   assert_output "$(cat $EXAMPLES/game10_after_ask_c_highest.trio)"
+}
+
+@test "trio ask a lowest < game01.trio prints error on stderr when player asks themselves" {
+  run --separate-stderr $TRIO ask a lowest < $EXAMPLES/game01.trio
+  assert_failure 1
+  assert_stderr --partial "error: player 'a' cannot ask themselves"
 }
 
 @test "trio ask without player key prints error on stderr" {

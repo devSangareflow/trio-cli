@@ -2,7 +2,7 @@ players:
   a: Alice
   b: Bob
   c: Charlie
-current: b
+current: c
 turn:
 board_state: ? ? ? ? ? ? ? ? ?
 known:

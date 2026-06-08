@@ -709,6 +709,69 @@ void print_trio_stream(const struct GameState *game) {
 }
 
 /**
+ * Prints the "board:" line of a .trio.view stream: revealed cards show their
+ * value, while hidden or taken positions show their state symbol ('?' or '_')
+ *
+ * @param board  The board state to print from
+ */
+void print_view_board_line(const struct BoardState *board) {
+  printf("board:");
+  for (int c = 0; c < 9; c++) {
+    if (board->state[c] == 'K')
+      printf(" %d", board->cards[c]);
+    else
+      printf(" %c", board->state[c]);
+  }
+  printf("\n");
+}
+
+/**
+ * Prints a single player's hand line of a .trio.view stream: the full hand if
+ * printed for its own owner, or only the publicly known lowest/highest cards
+ * (with '?' for the hidden cards in between) otherwise
+ *
+ * @param player    The player state to print from
+ * @param key       The player's key ('a', 'b', or 'c')
+ * @param is_owner  Whether the hand belongs to the player viewing the stream
+ */
+void print_view_hand_line(const struct PlayerState *player, char key,
+                          bool is_owner) {
+  printf("  %c:", key);
+  if (is_owner) {
+    for (int c = 0; c < player->hand_size; c++)
+      printf(" %d", player->hand[c]);
+  } else {
+    int lo = player->known_lowest;
+    int hi = player->known_highest;
+    int sz = player->hand_size;
+    for (int c = 0; c < lo; c++)
+      printf(" %d", player->hand[c]);
+    for (int c = 0; c < sz - lo - hi; c++)
+      printf(" ?");
+    for (int c = sz - hi; c < sz; c++)
+      printf(" %d", player->hand[c]);
+  }
+  printf("\n");
+}
+
+/**
+ * Prints a player view (.trio.view stream) of the game state
+ *
+ * @param game    The game state to print
+ * @param viewer  The index of the viewing player (0=a, 1=b, 2=c)
+ */
+void print_view_stream(const struct GameState *game, int viewer) {
+  print_players_section(game);
+  printf("current: %c\n", 'a' + game->current);
+  print_turn_section(game);
+  print_trios_section(game);
+  print_view_board_line(&game->board);
+  printf("hands:\n");
+  for (int p = 0; p < 3; p++)
+    print_view_hand_line(&game->players[p], 'a' + p, p == viewer);
+}
+
+/**
  * Prints the help message
  */
 void print_help(void) {
@@ -729,6 +792,7 @@ void print_help(void) {
   printf("  known        print the known cards per player\n");
   printf("  players      print the players\n");
   printf("  score        print the scores\n");
+  printf("  show <lowest|highest>  reveal the current player's own card\n");
   printf("  trios        print the collected trios\n");
   printf("  turn         print the current turn actions\n");
   printf("  validate     validate a TRIO stream\n");
@@ -1101,10 +1165,12 @@ void report_board_position_already_taken(int pos) {
 }
 
 /**
- * Reports a "turn is full" error and exits
+ * Reports a "player cannot ask themselves" error and exits
+ *
+ * @param player  The player key
  */
-void report_turn_full(void) {
-  fprintf(stderr, "error: turn already has 2 actions\n");
+void report_player_cannot_ask_self(char player) {
+  fprintf(stderr, "error: player '%c' cannot ask themselves\n", player);
   exit(1);
 }
 
@@ -1482,69 +1548,6 @@ void read_trio_stream(struct AppState *app) {
 }
 
 /**
- * Prints the "board:" line of a .trio.view stream: revealed cards show their
- * value, while hidden or taken positions show their state symbol ('?' or '_')
- *
- * @param board  The board state to print from
- */
-void print_view_board_line(const struct BoardState *board) {
-  printf("board:");
-  for (int c = 0; c < 9; c++) {
-    if (board->state[c] == 'K')
-      printf(" %d", board->cards[c]);
-    else
-      printf(" %c", board->state[c]);
-  }
-  printf("\n");
-}
-
-/**
- * Prints a single player's hand line of a .trio.view stream: the full hand if
- * printed for its own owner, or only the publicly known lowest/highest cards
- * (with '?' for the hidden cards in between) otherwise
- *
- * @param player    The player state to print from
- * @param key       The player's key ('a', 'b', or 'c')
- * @param is_owner  Whether the hand belongs to the player viewing the stream
- */
-void print_view_hand_line(const struct PlayerState *player, char key,
-                          bool is_owner) {
-  printf("  %c:", key);
-  if (is_owner) {
-    for (int c = 0; c < player->hand_size; c++)
-      printf(" %d", player->hand[c]);
-  } else {
-    int lo = player->known_lowest;
-    int hi = player->known_highest;
-    int sz = player->hand_size;
-    for (int c = 0; c < lo; c++)
-      printf(" %d", player->hand[c]);
-    for (int c = 0; c < sz - lo - hi; c++)
-      printf(" ?");
-    for (int c = sz - hi; c < sz; c++)
-      printf(" %d", player->hand[c]);
-  }
-  printf("\n");
-}
-
-/**
- * Prints a player view (.trio.view stream) of the game state
- *
- * @param game    The game state to print
- * @param viewer  The index of the viewing player (0=a, 1=b, 2=c)
- */
-void print_view_stream(const struct GameState *game, int viewer) {
-  print_players_section(game);
-  printf("current: %c\n", 'a' + game->current);
-  print_turn_section(game);
-  print_trios_section(game);
-  print_view_board_line(&game->board);
-  printf("hands:\n");
-  for (int p = 0; p < 3; p++)
-    print_view_hand_line(&game->players[p], 'a' + p, p == viewer);
-}
-
-/**
  * Inserts a trio value into a player's trios list in sorted order
  *
  * @param game   The game state to update
@@ -1686,15 +1689,15 @@ bool resolve_turn_action(struct GameState *game, const char *action_str) {
 }
 
 /**
- * Runs the ask subcommand
+ * Reveals a player's lowest or highest card as a turn action: records or
+ * resolves the action and updates the revealed player's known card count
  *
- * @param player     The player key to ask (a, b, or c)
+ * @param game       The game state to update
+ * @param player     The player key whose card is revealed (a, b, or c)
  * @param direction  The direction to reveal ("lowest" or "highest")
  */
-void run_ask(char player, const char *direction) {
-  struct AppState app;
-  read_trio_stream(&app);
-  struct GameState *game = &app.game;
+void reveal_player_card(struct GameState *game, char player,
+                        const char *direction) {
   int p = player - 'a';
   bool is_lowest = strcmp(direction, "lowest") == 0;
   char action_str[MAX_LINE];
@@ -1712,6 +1715,34 @@ void run_ask(char player, const char *direction) {
     else
       ++game->players[p].known_highest;
   }
+}
+
+/**
+ * Runs the ask subcommand
+ *
+ * @param player     The player key to ask (a, b, or c)
+ * @param direction  The direction to reveal ("lowest" or "highest")
+ */
+void run_ask(char player, const char *direction) {
+  struct AppState app;
+  read_trio_stream(&app);
+  struct GameState *game = &app.game;
+  if (player - 'a' == game->current)
+    report_player_cannot_ask_self(player);
+  reveal_player_card(game, player, direction);
+  print_trio_stream(game);
+}
+
+/**
+ * Runs the show subcommand
+ *
+ * @param direction  The direction to reveal ("lowest" or "highest")
+ */
+void run_show(const char *direction) {
+  struct AppState app;
+  read_trio_stream(&app);
+  struct GameState *game = &app.game;
+  reveal_player_card(game, 'a' + game->current, direction);
   print_trio_stream(game);
 }
 
@@ -1894,6 +1925,13 @@ int check_args(int argc, char *argv[]) {
       report_too_many_args();
     else if (strcmp(argv[3], "lowest") != 0 && strcmp(argv[3], "highest") != 0)
       report_invalid_direction(argv[3]);
+  } else if (strcmp(argv[1], "show") == 0) {
+    if (argc < 3)
+      report_missing_direction();
+    else if (argc > 3)
+      report_too_many_args();
+    else if (strcmp(argv[2], "lowest") != 0 && strcmp(argv[2], "highest") != 0)
+      report_invalid_direction(argv[2]);
   } else if (argc > 2) {
     report_too_many_args();
   }
@@ -1928,6 +1966,8 @@ int dispatch(int argc, char *argv[]) {
     run_known();
   } else if (strcmp(argv[1], "ask") == 0) {
     run_ask(argv[2][0], argv[3]);
+  } else if (strcmp(argv[1], "show") == 0) {
+    run_show(argv[2]);
   } else if (strcmp(argv[1], "flip") == 0) {
     run_flip(argv[2][0] - '0');
   } else if (strcmp(argv[1], "hand") == 0) {

@@ -7,8 +7,8 @@ turn:
 board_state: ? ? ? ? K ? ? ? ?
 known:
   a:
-    lowest: 1
-    highest: 0
+    lowest: 0
+    highest: 1
   b:
     lowest: 0
     highest: 0
