@@ -60,3 +60,8 @@ setup() {
   run $TRIO flip 5 < $EXAMPLES/game01_after_ask_b_lowest.trio
   assert_output "$(cat $EXAMPLES/game01_after_ask_b_lowest_flip_5.trio)"
 }
+
+@test "trio flip 8 < game01_after_ask_a_lowest.trio keeps turn on matching values (mixed ask+flip)" {
+  run $TRIO flip 8 < $EXAMPLES/game01_after_ask_a_lowest.trio
+  assert_output "$(cat $EXAMPLES/game01_after_ask_a_lowest_flip_8.trio)"
+}

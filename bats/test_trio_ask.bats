@@ -37,6 +37,11 @@ setup() {
   assert_output "$(cat $EXAMPLES/game01_after_flip_5_ask_a_lowest.trio)"
 }
 
+@test "trio ask b lowest < game01_after_flip_4.trio keeps turn on matching values (mixed flip+ask)" {
+  run $TRIO ask b lowest < $EXAMPLES/game01_after_flip_4.trio
+  assert_output "$(cat $EXAMPLES/game01_after_flip_4_ask_b_lowest.trio)"
+}
+
 @test "trio ask without player key prints error on stderr" {
   run --separate-stderr $TRIO ask
   assert_failure 1
