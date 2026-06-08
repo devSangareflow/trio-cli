@@ -55,3 +55,8 @@ setup() {
   run $TRIO flip 9 < $EXAMPLES/game03.trio
   assert_output "$(cat $EXAMPLES/game03_after_flip_9.trio)"
 }
+
+@test "trio flip 5 < game01_after_ask_b_lowest.trio ends turn on mismatch (mixed ask+flip)" {
+  run $TRIO flip 5 < $EXAMPLES/game01_after_ask_b_lowest.trio
+  assert_output "$(cat $EXAMPLES/game01_after_ask_b_lowest_flip_5.trio)"
+}
