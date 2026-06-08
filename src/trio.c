@@ -1558,6 +1558,14 @@ void run_ask(char player, const char *direction) {
     ++game->players[p].known_lowest;
   else
     ++game->players[p].known_highest;
+  if (game->turn.num_actions == 2) {
+    int v0 = get_action_value(game, game->turn.actions, 0);
+    int v1 = get_action_value(game, game->turn.actions, 1);
+    if (v0 != v1) {
+      game->turn.num_actions = 0;
+      game->current = (game->current + 1) % 3;
+    }
+  }
   print_trio_stream(game);
 }
 
