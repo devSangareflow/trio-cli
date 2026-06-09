@@ -44,9 +44,8 @@ continue.)
 
 ## Fonctionnement général
 
-Le programme `trio` lit un *flux* (un texte structuré, semblable à du YAML) sur
-l'entrée standard, effectue une action et écrit le résultat sur la sortie
-standard:
+Le programme `trio` lit un *flux* (un texte structuré) sur l'entrée standard,
+effectue une action et écrit le résultat sur la sortie standard:
 
 ```sh
 trio <sous-commande> [<arguments>] < flux_entrée
@@ -69,28 +68,47 @@ trio ask b lowest < partie.trio | trio turn
 
 ## Sous-commandes
 
-| Sous-commande                  | Description                                                |
-| ------------------------------ | ---------------------------------------------------------- |
+### Initialisation de l'état du jeu
+
+Cette sous-commande initialise l'état du jeu à partir d'une spécification INIT.
+
+| Sous-commande    | Description                                                         |
+| ---------------- | ------------------------------------------------------------------- |
+| `init`           | Initialiser un flux TRIO à partir d'un flux INIT                    |
+
+### Lecture de l'état du jeu
+
+Ces sous-commandes lisent un flux TRIO sur l'entrée standard et affichent une
+information sur la sortie standard.
+
+| Sous-commande    | Description                                                 |
+| ---------------- | ----------------------------------------------------------- |
+| `board`          | Afficher les valeurs des cartes du plateau                  |
+| `current`        | Afficher le nom du joueur courant                           |
+| `hand <a\|b\|c>` | Afficher la main d'un joueur                                |
+| `known`          | Afficher les cartes publiquement connues de chaque joueur   |
+| `players`        | Afficher le nom des joueurs                                 |
+| `score`          | Afficher le score de chaque joueur                          |
+| `trios`          | Afficher les trios collectés par chaque joueur              |
+| `turn`           | Afficher les actions effectuées pendant le tour courant     |
+| `validate`       | Valider un flux TRIO et signaler la première erreur trouvée |
+| `view <a\|b\|c>` | Générer un flux VIEW représentant ce qu'un joueur peut voir |
+| `winner`         | Afficher le nom du gagnant, s'il y en a un                  |
+
+### Modification de l'état du jeu
+
+Ces sous-commandes lisent un flux TRIO sur l'entrée standard et produisent un
+nouveau flux TRIO sur la sortie standard.
+
+| Sous-commande                     | Description                                                         |
+| --------------------------------- | ------------------------------------------------------------------- |
 | `ask <a\|b\|c> <lowest\|highest>` | Demander à un joueur de révéler sa plus petite ou plus grande carte |
-| `board`                        | Afficher les valeurs des cartes du plateau                 |
-| `current`                      | Afficher le nom du joueur courant                          |
-| `flip <1-9>`                   | Retourner une carte du plateau                             |
-| `hand <a\|b\|c>`                | Afficher la main d'un joueur                               |
-| `help`                         | Afficher l'aide                                            |
-| `init`                         | Générer un flux TRIO à partir d'un flux INIT               |
-| `known`                        | Afficher les cartes publiquement connues de chaque joueur  |
-| `players`                      | Afficher le nom des joueurs                                |
-| `score`                        | Afficher le score de chaque joueur                         |
-| `show <lowest\|highest>`        | Révéler sa propre plus petite ou plus grande carte         |
-| `trios`                        | Afficher les trios collectés par chaque joueur             |
-| `turn`                         | Afficher les actions effectuées pendant le tour courant    |
-| `validate`                     | Valider un flux TRIO et signaler la première erreur trouvée |
-| `view <a\|b\|c>`                | Générer un flux VIEW représentant ce qu'un joueur peut voir |
-| `winner`                       | Afficher le nom du gagnant, s'il y en a un                  |
+| `flip <1-9>`                      | Retourner une carte du plateau                                      |
+| `show <lowest\|highest>`          | Révéler sa propre plus petite ou plus grande carte                  |
 
 ### Déroulement d'un tour
 
-Au cours d'un tour, le joueur courant effectue une ou deux actions parmi:
+Au début d'un tour, le joueur courant effectue deux actions parmi:
 
 - `flip <1-9>`: retourner une carte cachée du plateau ;
 - `ask <a|b|c> <lowest|highest>`: demander à un *autre* joueur (un joueur ne
@@ -99,16 +117,17 @@ Au cours d'un tour, le joueur courant effectue une ou deux actions parmi:
 - `show <lowest|highest>`: révéler volontairement sa propre plus petite ou plus
   grande carte.
 
-Si la valeur de la carte révélée par la première action ne correspond à aucune
-valeur déjà connue, le tour se termine immédiatement et passe au joueur
-suivant. Sinon, une seconde action est permise: si sa valeur correspond à celle
-de la première, un trio est formé (les trois cartes sont retirées du jeu et
-ajoutées aux trios du joueur courant) ; sinon, le tour se termine simplement.
+Si la valeur de la carte révélée par la deuxième action ne correspond pas
+à celle révélée par la première action, alors le tour se termine immédiatement
+et passe au joueur suivant. Sinon, une troisième action est permise: si sa
+valeur correspond à celle des deux premières, un trio est formé (les trois
+cartes sont retirées du jeu et ajoutées aux trios du joueur courant) ; sinon,
+le tour se termine simplement.
 
 ## Formats de flux
 
-Le programme manipule trois formats de flux texte, tous trois inspirés de YAML.
-Le répertoire `examples/` contient de nombreux exemples de chacun.
+Le programme manipule trois formats de flux texte. Le répertoire `examples/`
+contient de nombreux exemples de chacun.
 
 ### Flux INIT (`.init`)
 
@@ -172,12 +191,11 @@ Les sections ont la signification suivante:
 
 - `turn`: la liste des actions (0, 1 ou 2) déjà effectuées pendant le tour
   courant, sous la forme `<a|b|c> <lowest|highest>` (un joueur révèle sa plus
-  petite/grande carte, que ce soit par `ask`, `show` ou par conséquence d'une
-  partie de la collecte d'un trio) ou `board <1-9>` (une carte du plateau est
-  retournée) ;
+  petite/grande carte, que ce soit par l'action `ask` ou l'action `show`) ou
+  `board <1-9>` (une carte du plateau est retournée) ;
 - `board_state`: l'état de chacune des 9 positions du plateau — `?` si la carte
-  est encore cachée, `K` si elle a été retournée, `_` si elle a été collectée
-  dans un trio ;
+  n'a jamais été retournée, `K` si elle a déjà été retournée, `_` si elle a été
+  collectée dans un trio ;
 - `known`: pour chaque joueur, le nombre de ses plus petites (`lowest`) et plus
   grandes (`highest`) cartes qui sont devenues publiquement connues ;
 - `trios`: les valeurs des trios déjà collectés par chaque joueur, en ordre
