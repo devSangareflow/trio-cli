@@ -66,7 +66,7 @@ de révéler sa plus petite carte, puis afficher le nouvel état du tour:
 trio ask b lowest < partie.trio | trio turn
 ```
 
-## Sous-commandes
+## Résumé des sous-commandes
 
 ### Initialisation de l'état du jeu
 
@@ -238,6 +238,175 @@ hands:
 
 La sous-commande `view <a|b|c>` génère un tel flux à partir d'un flux TRIO,
 pour le joueur indiqué.
+
+## Description détaillée des sous-commandes
+
+Dans les exemples ci-dessous, `a`, `b` et `c` désignent les trois joueurs (dans
+l'ordre où ils apparaissent dans le flux, soit Alice, Bob et Charlie dans les
+fichiers d'`examples/`). Toutes les sous-commandes lisent leur flux sur l'entrée
+standard. Si les arguments sont invalides ou si le flux est incohérent, un
+message `error: ...` est écrit sur la sortie d'erreur et le programme se
+termine avec le code 1.
+
+### `ask <a|b|c> <lowest|highest>`
+
+Demande au joueur indiqué de révéler sa plus petite (`lowest`) ou sa plus
+grande (`highest`) carte encore en main, et écrit le flux TRIO mis à jour.
+L'action `<joueur> <lowest|highest>` est ajoutée au tour et la carte révélée
+devient publiquement connue (le compteur de cartes connues du joueur interrogé
+augmente de 1). Si l'action complète un trio, les trois cartes sont plutôt
+retirées du jeu: les cartes du joueur qui faisaient partie du trio ne sont plus
+comptées comme connues. Un joueur ne peut pas s'interroger lui-même:
+
+```sh
+trio ask b lowest < examples/game01.trio | trio turn   # Bob's lowest
+trio ask a lowest < examples/game01.trio               # error: player 'a' cannot ask themselves
+```
+
+### `board`
+
+Affiche l'état public du plateau sur une ligne de 9 symboles: la valeur de la
+carte si elle a été retournée, `?` si elle n'a jamais été retournée et `_` si
+elle a été collectée dans un trio. Par exemple, après `flip 3` sur
+`examples/game01.trio`:
+
+```
+? ? 11 ? ? ? ? ? ?
+```
+
+### `current`
+
+Affiche le nom du joueur dont c'est le tour (par exemple `Alice`).
+
+### `flip <1-9>`
+
+Retourne la carte à la position indiquée du plateau (les positions sont
+numérotées de 1 à 9, de gauche à droite dans l'affichage de `board`) et
+écrit le flux TRIO mis à jour. La carte devient publiquement visible (`K`) et
+l'action `board <pos>` est ajoutée au tour. Il est une erreur de retourner une
+carte déjà collectée dans un trio (`_`). Si c'est la deuxième ou la troisième
+action du tour, elle est résolue comme décrit dans [Déroulement d'un
+tour](#déroulement-dun-tour).
+
+```sh
+trio flip 3 < examples/game01.trio | trio board   # ? ? 11 ? ? ? ? ? ?
+```
+
+### `hand <a|b|c>`
+
+Affiche la main complète du joueur indiqué, en ordre croissant, sur une seule
+ligne (par exemple `2 3 4 5 8 9 10 12 12`). Contrairement à `view`, cette
+sous-commande révèle toutes les cartes, qu'elles soient connues ou non.
+
+### `help`
+
+Affiche l'aide (la liste des sous-commandes). C'est également le comportement
+lorsqu'aucune sous-commande n'est fournie. Ne lit pas l'entrée standard.
+
+### `init`
+
+Lit un flux INIT et écrit le flux TRIO correspondant à l'état initial de la
+partie: aucune carte du plateau retournée (`board_state` ne contient que des
+`?`), aucune carte connue, aucun trio et aucune action dans le tour.
+
+```sh
+trio init < examples/game01.init > partie.trio
+```
+
+### `known`
+
+Affiche, pour chaque joueur, les cartes de sa main qui sont devenues
+publiquement connues (voir la section `known` du flux TRIO). Les plus petites
+cartes connues sont affichées avant les plus grandes:
+
+```
+Alice: no known card
+Bob: lowest card is 2
+Charlie: lowest cards are 3 4, highest card is 11
+```
+
+### `players`
+
+Affiche le nom des trois joueurs, un par ligne, dans l'ordre `a`, `b`, `c`.
+
+```
+Alice
+Bob
+Charlie
+```
+
+### `score`
+
+Affiche le score (le nombre de trios collectés) de chaque joueur, un par ligne:
+
+```
+Alice: 1
+Bob: 0
+Charlie: 0
+```
+
+### `show <lowest|highest>`
+
+Équivalent de `ask`, mais pour le joueur courant: il révèle sa propre plus
+petite ou plus grande carte. Il n'est donc pas nécessaire (ni possible) de
+spécifier le joueur.
+
+```sh
+trio show highest < examples/game01.trio | trio known   # Alice: highest card is 12
+```
+
+### `trios`
+
+Affiche la valeur des trios collectés par chaque joueur, en ordre croissant,
+ou `none` si le joueur n'en a collecté aucun:
+
+```
+Alice: 1
+Bob: none
+Charlie: none
+```
+
+### `turn`
+
+Affiche les actions déjà effectuées pendant le tour courant, une par ligne, ou
+`none` si le tour n'a pas encore commencé. Une révélation de carte est affichée
+sous la forme `<nom>'s <lowest|highest>` et un retournement de carte du plateau
+sous la forme `board <1-9>`:
+
+```
+Bob's lowest
+board 3
+```
+
+### `validate`
+
+Lit un flux TRIO et vérifie sa cohérence. Si le flux est valide, affiche
+`valid` et termine avec le code 0. Sinon, signale sur la sortie d'erreur la
+*première* incohérence rencontrée (par exemple `error: invalid board value 13`)
+et termine avec le code 1.
+
+```sh
+trio validate < examples/game01.trio                        # valid
+trio validate < examples/invalid/board_invalid_value.invalid  # error: invalid board value 13
+```
+
+### `view <a|b|c>`
+
+Lit un flux TRIO et génère le flux VIEW correspondant à ce que le joueur
+indiqué peut voir (voir la section [Flux VIEW](#flux-view-trioview)). Sa main
+est affichée en entier, alors que celles des autres joueurs ne montrent que
+leurs cartes connues. C'est ce flux qu'on transmet à un joueur pour qu'il
+décide de sa prochaine action sans connaître les cartes des autres.
+
+```sh
+trio view b < examples/game01.trio > bob.view
+```
+
+### `winner`
+
+Affiche le nom du joueur qui a collecté le plus de trios, ou `none` si aucun
+trio n'a encore été collecté. En cas d'égalité, le premier joueur (dans
+l'ordre `a`, `b`, `c`) parmi les ex æquo est affiché.
 
 ## Exemple de partie
 
