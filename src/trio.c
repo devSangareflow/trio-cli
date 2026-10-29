@@ -5,6 +5,7 @@
 #include "board.h"
 #include "player.h"
 #include "report.h"
+#include "turn.h"
 
 // Constants
 // ---------
@@ -53,14 +54,6 @@ enum Section {
   SECTION_KNOWN
 };
 
-// The state of the current turn
-struct TurnState {
-  // The number of actions taken this turn
-  int num_actions;
-  // The actions taken this turn
-  char actions[2][MAX_LINE];
-};
-
 // The game state
 struct GameState {
   // The player states
@@ -70,7 +63,7 @@ struct GameState {
   // The board state
   struct Board board;
   // The current turn state
-  struct TurnState turn;
+  struct Turn turn;
 };
 
 // The parsing state (tracks structural properties during parsing)
@@ -123,7 +116,7 @@ struct AppState {
  */
 void init_game_state(struct GameState *game) {
   game->current = 0;
-  game->turn.num_actions = 0;
+  turn_init(&game->turn);
   board_init(&game->board);
   for (int p = 0; p < 3; p++)
     player_init(&game->players[p]);
@@ -193,10 +186,7 @@ void parse_turn_line(struct GameState *state, char *line) {
   char *action = line + 4;
   int len = strlen(action);
   if (len > 0 && action[len - 1] == '\n') action[len - 1] = '\0';
-  int i = state->turn.num_actions;
-  strncpy(state->turn.actions[i], action, MAX_LINE - 1);
-  state->turn.actions[i][MAX_LINE - 1] = '\0';
-  state->turn.num_actions++;
+  turn_add_action(&state->turn, action);
 }
 
 /**
@@ -461,8 +451,9 @@ void print_turn(const struct GameState *state) {
   } else {
     for (int a = 0; a < state->turn.num_actions; a++) {
       const char *action = state->turn.actions[a];
-      if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ')
-        printf("%s's %s\n", state->players[action[0] - 'a'].name, action + 2);
+      int p = turn_reveal_player(action);
+      if (p >= 0)
+        printf("%s's %s\n", state->players[p].name, action + 2);
       else
         printf("%s\n", action);
     }
@@ -812,48 +803,21 @@ void validate_value_types(const struct GameState *game) {
 }
 
 /**
- * Returns the card value revealed by a turn action
+ * Returns the card value revealed by an action of the current turn
  *
- * @param game        The game state
- * @param actions     The array of turn actions
- * @param action_idx  The index of the action to evaluate
- * @return            The card value revealed by the action
+ * @param game   The game state
+ * @param index  The index of the action in the current turn
+ * @return       The card value revealed by the action
  */
-int get_action_value(const struct GameState *game,
-                     const char actions[][MAX_LINE], int action_idx) {
-  const char *action = actions[action_idx];
-  if (strncmp(action, "board ", 6) == 0) {
-    return board_card(&game->board, action[6] - '0');
-  }
-  int p = action[0] - 'a';
-  if (p < 0 || p > 2 || action[1] != ' ') return 0;
-  bool is_lowest = strcmp(action + 2, "lowest") == 0;
-  int count = 0;
-  for (int i = 0; i < action_idx; i++) {
-    if (actions[i][0] == action[0] &&
-        strcmp(actions[i] + 2, action + 2) == 0)
-      count++;
-  }
-  return player_card(&game->players[p], is_lowest, count);
+int get_action_value(const struct GameState *game, int index) {
+  const char *action = game->turn.actions[index];
+  if (turn_is_flip(action))
+    return board_card(&game->board, turn_flip_position(action));
+  int p = turn_reveal_player(action);
+  if (p < 0) return 0;
+  return player_card(&game->players[p], turn_reveal_is_lowest(action),
+                     turn_rank(&game->turn, index));
 }
-
-/**
- * Returns true if the turn action string is valid, false otherwise
- *
- * @param action  The action string to check
- */
-bool is_valid_turn_action(const char *action) {
-  if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ') {
-    return strcmp(action + 2, "lowest") == 0
-        || strcmp(action + 2, "highest") == 0;
-  }
-  if (strncmp(action, "board ", 6) == 0) {
-    int pos = action[6] - '0';
-    return action[7] == '\0' && pos >= 1 && pos <= 9;
-  }
-  return false;
-}
-
 /**
  * Validates that 2 turn actions reveal cards of the same value
  *
@@ -863,8 +827,8 @@ bool is_valid_turn_action(const char *action) {
  */
 void validate_turn_values(const struct GameState *game) {
   if (game->turn.num_actions < 2) return;
-  int v0 = get_action_value(game, game->turn.actions, 0);
-  int v1 = get_action_value(game, game->turn.actions, 1);
+  int v0 = get_action_value(game, 0);
+  int v1 = get_action_value(game, 1);
   if (v0 != v1)
     report_turn_values_mismatch(v0, v1);
 }
@@ -878,7 +842,7 @@ void validate_turn_values(const struct GameState *game) {
  */
 void validate_turn_actions(const struct GameState *game) {
   for (int a = 0; a < game->turn.num_actions; a++)
-    if (!is_valid_turn_action(game->turn.actions[a]))
+    if (!turn_is_valid_action(game->turn.actions[a]))
       report_invalid_turn_action(game->turn.actions[a]);
 }
 
@@ -1089,47 +1053,22 @@ void read_trio_stream(struct AppState *app) {
 }
 
 /**
- * Returns true if two turn actions target the same player and direction
- * (e.g., both "b lowest"), false otherwise
+ * Resolves the three matching actions of the current turn that just formed
+ * a trio: clears the board position of each flip, and removes the revealed
+ * cards of each reveal from the corresponding player's hand
  *
- * @param a  The first turn action
- * @param b  The second turn action
- * @return   true if both actions target the same player and direction
+ * @param game  The game state to update
  */
-bool same_player_action(const char *a, const char *b) {
-  return a[0] == b[0] && strcmp(a + 2, b + 2) == 0;
-}
-
-/**
- * Resolves the three matching turn actions that just formed a trio: clears
- * the board position of each "board N" action, and removes the revealed
- * cards of each "<player> <direction>" action from that player's hand
- * (decreasing the corresponding known counter by as many cards as were
- * collected from that end, since the remaining known cards stay known)
- *
- * @param game     The game state to update
- * @param actions  The three matching turn actions
- */
-void collect_trio_actions(struct GameState *game,
-                          const char actions[3][MAX_LINE]) {
-  for (int i = 0; i < 3; i++) {
-    const char *action = actions[i];
-    if (strncmp(action, "board ", 6) == 0) {
-      board_take(&game->board, action[6] - '0');
-      continue;
+void collect_trio_actions(struct GameState *game) {
+  for (int i = 0; i < game->turn.num_actions; i++) {
+    const char *action = game->turn.actions[i];
+    if (turn_is_flip(action)) {
+      board_take(&game->board, turn_flip_position(action));
+    } else if (turn_rank(&game->turn, i) == 0) {
+      player_remove_cards(&game->players[turn_reveal_player(action)],
+                          turn_reveal_is_lowest(action),
+                          turn_count(&game->turn, i));
     }
-    bool first = true;
-    for (int j = 0; j < i; j++)
-      if (same_player_action(actions[j], action))
-        first = false;
-    if (!first) continue;
-    int count = 0;
-    for (int j = 0; j < 3; j++)
-      if (same_player_action(actions[j], action))
-        ++count;
-    int p = action[0] - 'a';
-    bool is_lowest = strcmp(action + 2, "lowest") == 0;
-    player_remove_cards(&game->players[p], is_lowest, count);
   }
 }
 
@@ -1140,52 +1079,31 @@ void collect_trio_actions(struct GameState *game,
  * @param game  The game state to update
  */
 void end_turn(struct GameState *game) {
-  game->turn.num_actions = 0;
+  turn_init(&game->turn);
   game->current = (game->current + 1) % 3;
 }
 
 /**
- * Records the first or second action of the turn. If it is the second
- * action, compares its revealed value to the first one's and ends the turn
- * early on a mismatch
+ * Resolves the action that was just added to the current turn. The second
+ * action ends the turn if its revealed value differs from the first one's.
+ * The third action ends the turn either way, after collecting a trio if its
+ * revealed value matches the first one's.
  *
- * @param game        The game state to update
- * @param action_str  The string representation of the action to record
+ * @param game  The game state to update
+ * @return      true if a trio was formed, false otherwise
  */
-void record_turn_action(struct GameState *game, const char *action_str) {
-  snprintf(game->turn.actions[game->turn.num_actions], MAX_LINE,
-           "%s", action_str);
-  ++game->turn.num_actions;
-  if (game->turn.num_actions == 2) {
-    int v0 = get_action_value(game, (const char (*)[MAX_LINE]) game->turn.actions, 0);
-    int v1 = get_action_value(game, (const char (*)[MAX_LINE]) game->turn.actions, 1);
-    if (v0 != v1)
-      end_turn(game);
-  }
-}
-
-/**
- * Resolves the third and final action of the turn: if its revealed value
- * matches the first action's, the three actions form a trio, which gets
- * collected; the turn ends either way
- *
- * @param game        The game state to update
- * @param action_str  The string representation of the action to resolve
- * @return            true if a trio was formed, false otherwise
- */
-bool resolve_turn_action(struct GameState *game, const char *action_str) {
-  char actions[3][MAX_LINE];
-  memcpy(actions, game->turn.actions, sizeof(game->turn.actions));
-  snprintf(actions[2], MAX_LINE, "%s", action_str);
-  const char (*const_actions)[MAX_LINE] = (const char (*)[MAX_LINE]) actions;
-  int v0 = get_action_value(game, const_actions, 0);
-  int v2 = get_action_value(game, const_actions, 2);
-  bool forms_trio = v2 == v0;
+bool resolve_turn_action(struct GameState *game) {
+  int last = game->turn.num_actions - 1;
+  if (last == 0) return false;
+  int v0 = get_action_value(game, 0);
+  int v = get_action_value(game, last);
+  bool forms_trio = last == 2 && v == v0;
   if (forms_trio) {
-    collect_trio_actions(game, const_actions);
+    collect_trio_actions(game);
     player_add_trio(&game->players[game->current], v0);
   }
-  end_turn(game);
+  if (v != v0 || last == 2)
+    end_turn(game);
   return forms_trio;
 }
 
@@ -1201,16 +1119,8 @@ void reveal_player_card(struct GameState *game, char player,
                         const char *direction) {
   int p = player - 'a';
   bool is_lowest = strcmp(direction, "lowest") == 0;
-  char action_str[MAX_LINE];
-  snprintf(action_str, MAX_LINE, "%c %s", player, direction);
-  bool bumps_known_count;
-  if (game->turn.num_actions < 2) {
-    record_turn_action(game, action_str);
-    bumps_known_count = true;
-  } else {
-    bumps_known_count = !resolve_turn_action(game, action_str);
-  }
-  if (bumps_known_count)
+  turn_add_reveal(&game->turn, p, is_lowest);
+  if (!resolve_turn_action(game))
     player_reveal_card(&game->players[p], is_lowest);
 }
 
@@ -1262,12 +1172,8 @@ void run_flip(int pos) {
   if (board_is_taken(&game->board, pos))
     report_board_position_already_taken(pos);
   board_flip(&game->board, pos);
-  char action_str[MAX_LINE];
-  snprintf(action_str, MAX_LINE, "board %d", pos);
-  if (game->turn.num_actions < 2)
-    record_turn_action(game, action_str);
-  else
-    resolve_turn_action(game, action_str);
+  turn_add_flip(&game->turn, pos);
+  resolve_turn_action(game);
   print_trio_stream(game);
 }
 
