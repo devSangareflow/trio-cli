@@ -97,6 +97,22 @@ bool player_is_hand_sorted(const struct Player *player) {
   return player_are_sorted(player->hand, player->hand_size);
 }
 
+int player_count_in_hand(const struct Player *player, int value) {
+  int count = 0;
+  for (int c = 0; c < player->hand_size; c++)
+    if (player->hand[c] == value)
+      ++count;
+  return count;
+}
+
+int player_count_trios(const struct Player *player, int value) {
+  int count = 0;
+  for (int t = 0; t < player->num_trios; t++)
+    if (player->trios[t] == value)
+      ++count;
+  return count;
+}
+
 // Actions
 // -------
 

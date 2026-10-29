@@ -132,6 +132,24 @@ bool player_find_invalid_hand_value(const struct Player *player, int *value);
  */
 bool player_is_hand_sorted(const struct Player *player);
 
+/**
+ * Returns the number of cards of a given value in a player's hand
+ *
+ * @param player  The player
+ * @param value   The card value
+ * @return        The number of cards of this value in the hand
+ */
+int player_count_in_hand(const struct Player *player, int value);
+
+/**
+ * Returns the number of collected trios of a given value of a player
+ *
+ * @param player  The player
+ * @param value   The trio value
+ * @return        The number of collected trios of this value
+ */
+int player_count_trios(const struct Player *player, int value);
+
 // Actions
 // -------
 
