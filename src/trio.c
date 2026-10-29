@@ -138,6 +138,56 @@ struct AppState {
   struct ParsingState parsing;
 };
 
+// Initialization
+// --------------
+
+/**
+ * Initializes the game state to default values
+ *
+ * @param game  The game state to initialize
+ */
+void init_game_state(struct GameState *game) {
+  game->current = 0;
+  game->turn.num_actions = 0;
+  for (int c = 0; c < 9; c++)
+    game->board.state[c] = '?';
+  for (int p = 0; p < 3; p++) {
+    game->players[p].num_trios = 0;
+    game->players[p].hand_size = 0;
+    game->players[p].known_lowest = 0;
+    game->players[p].known_highest = 0;
+  }
+}
+
+/**
+ * Initializes the parsing state to default values
+ *
+ * @param parsing  The parsing state to initialize
+ */
+void init_parsing_state(struct ParsingState *parsing) {
+  for (int f = 0; f < FIELD_COUNT; f++) {
+    parsing->seen_fields[f] = 0;
+  }
+  parsing->num_players_entries = 0;
+  parsing->num_trios_entries = 0;
+  parsing->num_hands_entries = 0;
+  parsing->num_board_values = 0;
+  parsing->num_board_state_values = 0;
+  parsing->players_expected_key = 0;
+  parsing->players_wrong_key = 0;
+  parsing->trios_expected_key = 0;
+  parsing->trios_wrong_key = 0;
+  parsing->hands_expected_key = 0;
+  parsing->hands_wrong_key = 0;
+  for (int p = 0; p < 3; p++) {
+    parsing->known_lowest_count[p] = 0;
+    parsing->known_highest_count[p] = 0;
+  }
+}
+
+// Parsing
+// -------
+
 /**
  * Parses a player line and stores the player's name in the game state
  *
@@ -200,16 +250,22 @@ void parse_trios_line(struct GameState *state, const char *line, int n) {
 }
 
 /**
- * Parses the board line and stores the card values in the app state
+ * Returns true if a non-whitespace token remains in the text
  *
- * @param app   The app state to update
- * @param line  The line to parse
+ * @param p  The remaining text to check
+ * @return   true if a non-whitespace, non-newline character remains
  */
 bool has_extra_token(const char *p) {
   p += strspn(p, " ");
   return *p != '\n' && *p != '\0';
 }
 
+/**
+ * Parses the board line and stores the card values in the app state
+ *
+ * @param app   The app state to update
+ * @param line  The line to parse
+ */
 void parse_board_line(struct AppState *app, const char *line) {
   const char *p = line + 7;
   int consumed;
@@ -360,56 +416,6 @@ void parse_section_line(struct AppState *app,
   }
 }
 
-// Initialization
-// --------------
-
-/**
- * Initializes the game state to default values
- *
- * @param game  The game state to initialize
- */
-void init_game_state(struct GameState *game) {
-  game->current = 0;
-  game->turn.num_actions = 0;
-  for (int c = 0; c < 9; c++)
-    game->board.state[c] = '?';
-  for (int p = 0; p < 3; p++) {
-    game->players[p].num_trios = 0;
-    game->players[p].hand_size = 0;
-    game->players[p].known_lowest = 0;
-    game->players[p].known_highest = 0;
-  }
-}
-
-/**
- * Initializes the parsing state to default values
- *
- * @param parsing  The parsing state to initialize
- */
-void init_parsing_state(struct ParsingState *parsing) {
-  for (int f = 0; f < FIELD_COUNT; f++) {
-    parsing->seen_fields[f] = 0;
-  }
-  parsing->num_players_entries = 0;
-  parsing->num_trios_entries = 0;
-  parsing->num_hands_entries = 0;
-  parsing->num_board_values = 0;
-  parsing->num_board_state_values = 0;
-  parsing->players_expected_key = 0;
-  parsing->players_wrong_key = 0;
-  parsing->trios_expected_key = 0;
-  parsing->trios_wrong_key = 0;
-  parsing->hands_expected_key = 0;
-  parsing->hands_wrong_key = 0;
-  for (int p = 0; p < 3; p++) {
-    parsing->known_lowest_count[p] = 0;
-    parsing->known_highest_count[p] = 0;
-  }
-}
-
-// Parsing
-// -------
-
 /**
  * Processes a single line from stdin
  *
@@ -454,6 +460,7 @@ void process_line(struct AppState *app, enum Section *section,
  * Reads the app state from stdin
  *
  * @param app  The app state to populate
+ * @effect     Reads a stream from `stdin`
  */
 void read_game_state(struct AppState *app) {
   char line[MAX_LINE];
@@ -473,6 +480,7 @@ void read_game_state(struct AppState *app) {
  * Prints a single player's name
  *
  * @param player  The player state to print from
+ * @effect        Writes the player's name to `stdout`
  */
 void print_player(const struct PlayerState *player) {
   printf("%s\n", player->name);
@@ -482,6 +490,7 @@ void print_player(const struct PlayerState *player) {
  * Prints the trios of a single player
  *
  * @param player  The player state to print from
+ * @effect        Writes the player's collected trios to `stdout`
  */
 void print_trio(const struct PlayerState *player) {
   if (player->num_trios == 0) {
@@ -498,6 +507,7 @@ void print_trio(const struct PlayerState *player) {
  * Prints the actions taken in the current turn
  *
  * @param state  The game state to print from
+ * @effect       Writes the current turn's actions to `stdout`
  */
 void print_turn(const struct GameState *state) {
   if (state->turn.num_actions == 0) {
@@ -517,6 +527,7 @@ void print_turn(const struct GameState *state) {
  * Prints the score of a single player
  *
  * @param player  The player state to print from
+ * @effect        Writes the player's score to `stdout`
  */
 void print_score(const struct PlayerState *player) {
   printf("%s: %d\n", player->name, player->num_trios);
@@ -526,6 +537,7 @@ void print_score(const struct PlayerState *player) {
  * Prints the winner, or "none" if no trios have been collected yet
  *
  * @param state  The game state to print from
+ * @effect       Writes the winner's name, or `none`, to `stdout`
  */
 void print_winner(const struct GameState *state) {
   int best = 0;
@@ -542,6 +554,7 @@ void print_winner(const struct GameState *state) {
  * Prints the public view of the board
  *
  * @param board  The board state to print from
+ * @effect       Writes the public board state to `stdout`
  */
 void print_board(const struct BoardState *board) {
   for (int c = 0; c < 9; c++) {
@@ -558,6 +571,7 @@ void print_board(const struct BoardState *board) {
  * Prints the hand of a single player
  *
  * @param player  The player state to print from
+ * @effect        Writes the player's hand to `stdout`
  */
 void print_hand(const struct PlayerState *player) {
   for (int c = 0; c < player->hand_size; c++) {
@@ -574,6 +588,7 @@ void print_hand(const struct PlayerState *player) {
  * @param label   "lowest" or "highest"
  * @param count   The number of known cards
  * @param start   The starting index in the hand
+ * @effect        Writes to `stdout`, without a trailing newline
  */
 void print_known_cards(const struct PlayerState *player, const char *label,
                        int count, int start) {
@@ -590,6 +605,7 @@ void print_known_cards(const struct PlayerState *player, const char *label,
  * Prints the publicly known cards of a single player
  *
  * @param player  The player state to print from
+ * @effect        Writes the player's publicly known cards to `stdout`
  */
 void print_known(const struct PlayerState *player) {
   int lo = player->known_lowest;
@@ -615,6 +631,7 @@ void print_known(const struct PlayerState *player) {
  * Prints the "players:" section, listing each player's key and name
  *
  * @param game  The game state to print from
+ * @effect      Writes the `players:` section to `stdout`
  */
 void print_players_section(const struct GameState *game) {
   printf("players:\n");
@@ -626,6 +643,7 @@ void print_players_section(const struct GameState *game) {
  * Prints the "turn:" section, listing the actions taken so far this turn
  *
  * @param game  The game state to print from
+ * @effect      Writes the `turn:` section to `stdout`
  */
 void print_turn_section(const struct GameState *game) {
   printf("turn:\n");
@@ -637,6 +655,7 @@ void print_turn_section(const struct GameState *game) {
  * Prints the "known:" section, listing each player's known lowest/highest counts
  *
  * @param game  The game state to print from
+ * @effect      Writes the `known:` section to `stdout`
  */
 void print_known_section(const struct GameState *game) {
   printf("known:\n");
@@ -651,6 +670,7 @@ void print_known_section(const struct GameState *game) {
  * Prints the "trios:" section, listing each player's collected trio values
  *
  * @param game  The game state to print from
+ * @effect      Writes the `trios:` section to `stdout`
  */
 void print_trios_section(const struct GameState *game) {
   printf("trios:\n");
@@ -666,6 +686,7 @@ void print_trios_section(const struct GameState *game) {
  * Prints the "board:" line, listing the value of every card on the board
  *
  * @param board  The board state to print from
+ * @effect       Writes the `board:` line to `stdout`
  */
 void print_raw_board_line(const struct BoardState *board) {
   printf("board:");
@@ -678,6 +699,7 @@ void print_raw_board_line(const struct BoardState *board) {
  * Prints the "hands:" section, listing the full hand of each player
  *
  * @param game  The game state to print from
+ * @effect      Writes the `hands:` section to `stdout`
  */
 void print_raw_hands_section(const struct GameState *game) {
   printf("hands:\n");
@@ -693,6 +715,7 @@ void print_raw_hands_section(const struct GameState *game) {
  * Prints a full TRIO stream of the current game state to stdout
  *
  * @param game  The game state to print
+ * @effect      Writes a full TRIO stream to `stdout`
  */
 void print_trio_stream(const struct GameState *game) {
   print_players_section(game);
@@ -713,6 +736,7 @@ void print_trio_stream(const struct GameState *game) {
  * value, while hidden or taken positions show their state symbol ('?' or '_')
  *
  * @param board  The board state to print from
+ * @effect       Writes the `board:` line of a VIEW stream to `stdout`
  */
 void print_view_board_line(const struct BoardState *board) {
   printf("board:");
@@ -733,6 +757,7 @@ void print_view_board_line(const struct BoardState *board) {
  * @param player    The player state to print from
  * @param key       The player's key ('a', 'b', or 'c')
  * @param is_owner  Whether the hand belongs to the player viewing the stream
+ * @effect          Writes one player's hand line of a VIEW stream to `stdout`
  */
 void print_view_hand_line(const struct PlayerState *player, char key,
                           bool is_owner) {
@@ -759,6 +784,7 @@ void print_view_hand_line(const struct PlayerState *player, char key,
  *
  * @param game    The game state to print
  * @param viewer  The index of the viewing player (0=a, 1=b, 2=c)
+ * @effect        Writes a full VIEW stream to `stdout`
  */
 void print_view_stream(const struct GameState *game, int viewer) {
   print_players_section(game);
@@ -773,6 +799,8 @@ void print_view_stream(const struct GameState *game, int viewer) {
 
 /**
  * Prints the help message
+ *
+ * @effect  Writes the usage message to `stdout`
  */
 void print_help(void) {
   printf("Usage: trio [<subcommand>]\n");
@@ -805,6 +833,9 @@ void print_help(void) {
 
 /**
  * Reports a "too many arguments" error and exits
+ *
+ * @effect  Writes an error message to `stderr` and terminates the program with
+ *          exit code 1
  */
 void report_too_many_args(void) {
   fprintf(stderr, "error: too many arguments\n");
@@ -813,6 +844,9 @@ void report_too_many_args(void) {
 
 /**
  * Reports a "missing player key" error and exits
+ *
+ * @effect  Writes an error message to `stderr` and terminates the program with
+ *          exit code 1
  */
 void report_missing_player_key(void) {
   fprintf(stderr, "error: missing player key\n");
@@ -823,6 +857,8 @@ void report_missing_player_key(void) {
  * Reports an "invalid player key" error and exits
  *
  * @param key  The invalid key string
+ * @effect     Writes an error message to `stderr` and terminates the program
+ *             with exit code 1
  */
 void report_invalid_player_key(const char *key) {
   fprintf(stderr, "error: invalid player key '%s'\n", key);
@@ -833,6 +869,8 @@ void report_invalid_player_key(const char *key) {
  * Reports an "unknown subcommand" error and exits
  *
  * @param cmd  The unknown subcommand
+ * @effect     Writes an error message to `stderr` and terminates the program
+ *             with exit code 1
  */
 void report_unknown_subcommand(const char *cmd) {
   fprintf(stderr, "error: unknown subcommand '%s'\n", cmd);
@@ -844,6 +882,8 @@ void report_unknown_subcommand(const char *cmd) {
  *
  * @param type  The field type ("key" or "section")
  * @param name  The field name
+ * @effect      Writes an error message to `stderr` and terminates the program
+ *              with exit code 1
  */
 void report_missing_field(const char *type, const char *name) {
   fprintf(stderr, "error: missing %s '%s'\n", type, name);
@@ -855,6 +895,8 @@ void report_missing_field(const char *type, const char *name) {
  *
  * @param type  The field type ("key" or "section")
  * @param name  The field name
+ * @effect      Writes an error message to `stderr` and terminates the program
+ *              with exit code 1
  */
 void report_duplicate_field(const char *type, const char *name) {
   fprintf(stderr, "error: duplicate %s '%s'\n", type, name);
@@ -867,6 +909,8 @@ void report_duplicate_field(const char *type, const char *name) {
  * @param label  The section or field label (e.g. "players section")
  * @param unit   The unit name (e.g. "entries" or "values")
  * @param n      The expected count
+ * @effect       Writes an error message to `stderr` and terminates the program
+ *               with exit code 1
  */
 void report_wrong_count(const char *label, const char *unit, int n) {
   fprintf(stderr, "error: %s must have exactly %d %s\n", label, n, unit);
@@ -879,6 +923,8 @@ void report_wrong_count(const char *label, const char *unit, int n) {
  * @param section   The section name (e.g. "players")
  * @param expected  The expected key character
  * @param got       The actual key character found
+ * @effect          Writes an error message to `stderr` and terminates the
+ *                  program with exit code 1
  */
 void report_wrong_section_key(const char *section, char expected, char got) {
   fprintf(stderr, "error: expected key '%c' in %s section, got '%c'\n",
@@ -890,6 +936,8 @@ void report_wrong_section_key(const char *section, char expected, char got) {
  * Reports an "empty player name" error and exits
  *
  * @param p  The player index (0=a, 1=b, 2=c)
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_empty_player_name(int p) {
   fprintf(stderr, "error: player '%c' has an empty name\n", 'a' + p);
@@ -900,6 +948,8 @@ void report_empty_player_name(int p) {
  * Reports a "duplicate player name" error and exits
  *
  * @param name  The duplicate name
+ * @effect      Writes an error message to `stderr` and terminates the program
+ *              with exit code 1
  */
 void report_duplicate_player_name(const char *name) {
   fprintf(stderr, "error: duplicate player name '%s'\n", name);
@@ -910,6 +960,8 @@ void report_duplicate_player_name(const char *name) {
  * Reports an "invalid current player key" error and exits
  *
  * @param c  The invalid current player index
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_invalid_current_key(int c) {
   fprintf(stderr, "error: invalid current player key '%c'\n", 'a' + c);
@@ -920,6 +972,8 @@ void report_invalid_current_key(int c) {
  * Reports an "invalid board_state value" error and exits
  *
  * @param s  The invalid state character
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_invalid_board_state_value(char s) {
   fprintf(stderr, "error: invalid board_state value '%c'\n", s);
@@ -930,6 +984,8 @@ void report_invalid_board_state_value(char s) {
  * Reports an "invalid board value" error and exits
  *
  * @param v  The invalid card value
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_invalid_board_value(int v) {
   fprintf(stderr, "error: invalid board value %d\n", v);
@@ -941,6 +997,8 @@ void report_invalid_board_value(int v) {
  *
  * @param pos  The 1-based board position
  * @param v    The card value at that position
+ * @effect     Writes an error message to `stderr` and terminates the program
+ *             with exit code 1
  */
 void report_taken_board_not_in_trios(int pos, int v) {
   fprintf(stderr,
@@ -953,6 +1011,8 @@ void report_taken_board_not_in_trios(int pos, int v) {
  * Reports an "invalid hand value" error and exits
  *
  * @param v  The invalid card value
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_invalid_hand_value(int v) {
   fprintf(stderr, "error: invalid hand value %d\n", v);
@@ -963,6 +1023,8 @@ void report_invalid_hand_value(int v) {
  * Reports a "hand not sorted" error and exits
  *
  * @param p  The player index (0=a, 1=b, 2=c)
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_hand_not_sorted(int p) {
   fprintf(stderr, "error: hand of player '%c' is not sorted\n", 'a' + p);
@@ -973,6 +1035,8 @@ void report_hand_not_sorted(int p) {
  * Reports an "invalid trios value" error and exits
  *
  * @param v  The invalid card value
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_invalid_trios_value(int v) {
   fprintf(stderr, "error: invalid trios value %d\n", v);
@@ -983,6 +1047,8 @@ void report_invalid_trios_value(int v) {
  * Reports a "trios not sorted" error and exits
  *
  * @param p  The player index (0=a, 1=b, 2=c)
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_trios_not_sorted(int p) {
   fprintf(stderr, "error: trios of player '%c' are not sorted\n", 'a' + p);
@@ -993,6 +1059,8 @@ void report_trios_not_sorted(int p) {
  * Reports an "invalid known lowest value" error and exits
  *
  * @param v  The invalid value
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_invalid_known_lowest_value(int v) {
   fprintf(stderr, "error: invalid known lowest value %d\n", v);
@@ -1005,6 +1073,8 @@ void report_invalid_known_lowest_value(int v) {
  * @param p   The player index (0=a, 1=b, 2=c)
  * @param lo  The known_lowest value
  * @param sz  The hand size
+ * @effect    Writes an error message to `stderr` and terminates the program
+ *            with exit code 1
  */
 void report_known_lowest_exceeds_hand(int p, int lo, int sz) {
   fprintf(stderr,
@@ -1017,6 +1087,8 @@ void report_known_lowest_exceeds_hand(int p, int lo, int sz) {
  * Reports an "invalid known highest value" error and exits
  *
  * @param v  The invalid value
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_invalid_known_highest_value(int v) {
   fprintf(stderr, "error: invalid known highest value %d\n", v);
@@ -1029,6 +1101,8 @@ void report_invalid_known_highest_value(int v) {
  * @param p   The player index (0=a, 1=b, 2=c)
  * @param hi  The known_highest value
  * @param sz  The hand size
+ * @effect    Writes an error message to `stderr` and terminates the program
+ *            with exit code 1
  */
 void report_known_highest_exceeds_hand(int p, int hi, int sz) {
   fprintf(stderr,
@@ -1041,6 +1115,8 @@ void report_known_highest_exceeds_hand(int p, int hi, int sz) {
  * Reports a "missing lowest in known section" error and exits
  *
  * @param p  The player index (0=a, 1=b, 2=c)
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_known_missing_lowest(int p) {
   fprintf(stderr, "error: missing 'lowest' for player '%c' in known section\n",
@@ -1052,6 +1128,8 @@ void report_known_missing_lowest(int p) {
  * Reports a "duplicate lowest in known section" error and exits
  *
  * @param p  The player index (0=a, 1=b, 2=c)
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_known_duplicate_lowest(int p) {
   fprintf(stderr,
@@ -1064,6 +1142,8 @@ void report_known_duplicate_lowest(int p) {
  * Reports a "missing highest in known section" error and exits
  *
  * @param p  The player index (0=a, 1=b, 2=c)
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_known_missing_highest(int p) {
   fprintf(stderr,
@@ -1076,6 +1156,8 @@ void report_known_missing_highest(int p) {
  * Reports a "duplicate highest in known section" error and exits
  *
  * @param p  The player index (0=a, 1=b, 2=c)
+ * @effect   Writes an error message to `stderr` and terminates the program
+ *           with exit code 1
  */
 void report_known_duplicate_highest(int p) {
   fprintf(stderr,
@@ -1088,6 +1170,8 @@ void report_known_duplicate_highest(int p) {
  * Reports an "invalid turn action" error and exits
  *
  * @param action  The invalid action string
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
  */
 void report_invalid_turn_action(const char *action) {
   fprintf(stderr, "error: invalid turn action '%s'\n", action);
@@ -1099,6 +1183,8 @@ void report_invalid_turn_action(const char *action) {
  *
  * @param v0  The value revealed by the first action
  * @param v1  The value revealed by the second action
+ * @effect    Writes an error message to `stderr` and terminates the program
+ *            with exit code 1
  */
 void report_turn_values_mismatch(int v0, int v1) {
   fprintf(stderr,
@@ -1112,6 +1198,8 @@ void report_turn_values_mismatch(int v0, int v1) {
  *
  * @param v      The card value
  * @param count  The actual count found
+ * @effect       Writes an error message to `stderr` and terminates the program
+ *               with exit code 1
  */
 void report_wrong_card_count(int v, int count) {
   fprintf(stderr, "error: value %d appears %d times (expected 3)\n", v, count);
@@ -1120,6 +1208,9 @@ void report_wrong_card_count(int v, int count) {
 
 /**
  * Reports a "missing direction" error and exits
+ *
+ * @effect  Writes an error message to `stderr` and terminates the program with
+ *          exit code 1
  */
 void report_missing_direction(void) {
   fprintf(stderr, "error: missing direction\n");
@@ -1130,6 +1221,8 @@ void report_missing_direction(void) {
  * Reports an "invalid direction" error and exits
  *
  * @param dir  The invalid direction string
+ * @effect     Writes an error message to `stderr` and terminates the program
+ *             with exit code 1
  */
 void report_invalid_direction(const char *dir) {
   fprintf(stderr, "error: invalid direction '%s'\n", dir);
@@ -1138,6 +1231,9 @@ void report_invalid_direction(const char *dir) {
 
 /**
  * Reports a "missing board position" error and exits
+ *
+ * @effect  Writes an error message to `stderr` and terminates the program with
+ *          exit code 1
  */
 void report_missing_board_position(void) {
   fprintf(stderr, "error: missing board position\n");
@@ -1148,6 +1244,8 @@ void report_missing_board_position(void) {
  * Reports an "invalid board position" error and exits
  *
  * @param pos  The invalid position string
+ * @effect     Writes an error message to `stderr` and terminates the program
+ *             with exit code 1
  */
 void report_invalid_board_position(const char *pos) {
   fprintf(stderr, "error: invalid board position '%s'\n", pos);
@@ -1158,6 +1256,8 @@ void report_invalid_board_position(const char *pos) {
  * Reports a "board position already taken" error and exits
  *
  * @param pos  The 1-based board position
+ * @effect     Writes an error message to `stderr` and terminates the program
+ *             with exit code 1
  */
 void report_board_position_already_taken(int pos) {
   fprintf(stderr, "error: board position %d is already taken\n", pos);
@@ -1168,6 +1268,8 @@ void report_board_position_already_taken(int pos) {
  * Reports a "player cannot ask themselves" error and exits
  *
  * @param player  The player key
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
  */
 void report_player_cannot_ask_self(char player) {
   fprintf(stderr, "error: player '%c' cannot ask themselves\n", player);
@@ -1181,6 +1283,8 @@ void report_player_cannot_ask_self(char player) {
  * Validates that all board_state values are '?', 'K', or '_'
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_invalid_board_state_value`
+ *              if an invalid value is found; otherwise none
  */
 void validate_board_state_values(const struct GameState *game) {
   for (int c = 0; c < 9; c++) {
@@ -1194,6 +1298,8 @@ void validate_board_state_values(const struct GameState *game) {
  * Validates that all board card values are between 1 and 12
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_invalid_board_value` if an
+ *              invalid value is found; otherwise none
  */
 void validate_board_values(const struct GameState *game) {
   for (int c = 0; c < 9; c++) {
@@ -1207,6 +1313,8 @@ void validate_board_values(const struct GameState *game) {
  * Validates that each player's trios list is sorted in ascending order
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_trios_not_sorted` if a list
+ *              is unsorted; otherwise none
  */
 void validate_trios_sorted(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
@@ -1219,6 +1327,8 @@ void validate_trios_sorted(const struct GameState *game) {
  * Validates that all trios values are between 1 and 12
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_invalid_trios_value` if an
+ *              invalid value is found; otherwise none
  */
 void validate_trios_values(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
@@ -1234,6 +1344,8 @@ void validate_trios_values(const struct GameState *game) {
  * and do not exceed the player's hand size
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via one of the known-value `report_*`
+ *              functions if a value is invalid; otherwise none
  */
 void validate_known_values(const struct GameState *game) {
   for (int p = 0; p < 3; p++) {
@@ -1255,6 +1367,8 @@ void validate_known_values(const struct GameState *game) {
  * Validates that each player's hand is sorted in ascending order
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_hand_not_sorted` if a hand
+ *              is unsorted; otherwise none
  */
 void validate_hand_sorted(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
@@ -1267,6 +1381,8 @@ void validate_hand_sorted(const struct GameState *game) {
  * Validates that all hand card values are between 1 and 12
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_invalid_hand_value` if an
+ *              invalid value is found; otherwise none
  */
 void validate_hand_values(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
@@ -1281,6 +1397,8 @@ void validate_hand_values(const struct GameState *game) {
  * Validates the value types of all fields
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program (see the `validate_*` functions it
+ *              calls) if any value is invalid; otherwise none
  */
 void validate_value_types(const struct GameState *game) {
   validate_board_state_values(game);
@@ -1344,6 +1462,8 @@ bool is_valid_turn_action(const char *action) {
  * Validates that 2 turn actions reveal cards of the same value
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_turn_values_mismatch` if the
+ *              two actions reveal different values; otherwise none
  */
 void validate_turn_values(const struct GameState *game) {
   if (game->turn.num_actions < 2) return;
@@ -1357,6 +1477,8 @@ void validate_turn_values(const struct GameState *game) {
  * Validates the format of each turn action
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_invalid_turn_action` if an
+ *              action is invalid; otherwise none
  */
 void validate_turn_actions(const struct GameState *game) {
   for (int a = 0; a < game->turn.num_actions; a++)
@@ -1368,6 +1490,8 @@ void validate_turn_actions(const struct GameState *game) {
  * Validates the structure of the known section
  *
  * @param parsing  The parsing state to validate
+ * @effect         Terminates the program via one of the `report_known_*`
+ *                 functions if the section is malformed; otherwise none
  */
 void validate_known_structure(const struct ParsingState *parsing) {
   for (int p = 0; p < 3; p++) {
@@ -1386,6 +1510,9 @@ void validate_known_structure(const struct ParsingState *parsing) {
  * Validates that all mandatory fields are present and not duplicated
  *
  * @param parsing  The parsing state to validate
+ * @effect         Terminates the program via `report_missing_field` or
+ *                 `report_duplicate_field` if a field is missing or
+ *                 duplicated; otherwise none
  */
 void validate_fields(const struct ParsingState *parsing) {
   static const char *field_names[] = {
@@ -1408,6 +1535,8 @@ void validate_fields(const struct ParsingState *parsing) {
  * Validates that all player names are unique
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_duplicate_player_name` if
+ *              two players share a name; otherwise none
  */
 void validate_unique_player_names(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
@@ -1420,6 +1549,8 @@ void validate_unique_player_names(const struct GameState *game) {
  * Validates that all player names are non-empty
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_empty_player_name` if a name
+ *              is empty; otherwise none
  */
 void validate_player_names(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
@@ -1431,6 +1562,8 @@ void validate_player_names(const struct GameState *game) {
  * Validates that section entries use the correct player keys
  *
  * @param parsing  The parsing state to validate
+ * @effect         Terminates the program via `report_wrong_section_key` if a
+ *                 section uses the wrong keys; otherwise none
  */
 void validate_section_keys(const struct ParsingState *parsing) {
   if (parsing->players_wrong_key)
@@ -1448,6 +1581,8 @@ void validate_section_keys(const struct ParsingState *parsing) {
  * Validates that all sections have the correct number of entries
  *
  * @param parsing  The parsing state to validate
+ * @effect         Terminates the program via `report_wrong_count` if an entry
+ *                 count is wrong; otherwise none
  */
 void validate_entry_counts(const struct ParsingState *parsing) {
   if (parsing->num_players_entries != 3)
@@ -1466,6 +1601,8 @@ void validate_entry_counts(const struct ParsingState *parsing) {
  * Validates that the current player key is valid
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_invalid_current_key` if the
+ *              key is invalid; otherwise none
  */
 void validate_current(const struct GameState *game) {
   if (game->current < 0 || game->current > 2)
@@ -1477,6 +1614,8 @@ void validate_current(const struct GameState *game) {
  * hands, active board positions, and completed trios
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_wrong_card_count` if a
+ *              card's count is wrong; otherwise none
  */
 void validate_card_counts(const struct GameState *game) {
   for (int v = 1; v <= 12; v++) {
@@ -1499,6 +1638,8 @@ void validate_card_counts(const struct GameState *game) {
  * Validates that each taken board position matches a collected trio value
  *
  * @param game  The game state to validate
+ * @effect      Terminates the program via `report_taken_board_not_in_trios` if
+ *              a collected value isn't in any trios; otherwise none
  */
 void validate_taken_board_positions(const struct GameState *game) {
   for (int c = 0; c < 9; c++) {
@@ -1517,7 +1658,8 @@ void validate_taken_board_positions(const struct GameState *game) {
  * Validates the app state and prints errors on stderr
  *
  * @param app  The app state to validate
- * @return     true if valid, false otherwise
+ * @effect     Terminates the program (see the `validate_*` functions it calls)
+ *             if the game state is invalid; otherwise none
  */
 void validate_game_state(const struct AppState *app) {
   validate_fields(&app->parsing);
@@ -1541,6 +1683,8 @@ void validate_game_state(const struct AppState *app) {
  * Reads and validates a TRIO stream from stdin into the app state
  *
  * @param app  The app state to populate
+ * @effect     Reads a stream from `stdin`; terminates the program if it is
+ *             invalid (see `validate_game_state`)
  */
 void read_trio_stream(struct AppState *app) {
   read_game_state(app);
@@ -1657,8 +1801,8 @@ void record_turn_action(struct GameState *game, const char *action_str) {
            "%s", action_str);
   ++game->turn.num_actions;
   if (game->turn.num_actions == 2) {
-    int v0 = get_action_value(game, game->turn.actions, 0);
-    int v1 = get_action_value(game, game->turn.actions, 1);
+    int v0 = get_action_value(game, (const char (*)[MAX_LINE]) game->turn.actions, 0);
+    int v1 = get_action_value(game, (const char (*)[MAX_LINE]) game->turn.actions, 1);
     if (v0 != v1)
       end_turn(game);
   }
@@ -1677,11 +1821,12 @@ bool resolve_turn_action(struct GameState *game, const char *action_str) {
   char actions[3][MAX_LINE];
   memcpy(actions, game->turn.actions, sizeof(game->turn.actions));
   snprintf(actions[2], MAX_LINE, "%s", action_str);
-  int v0 = get_action_value(game, actions, 0);
-  int v2 = get_action_value(game, actions, 2);
+  const char (*const_actions)[MAX_LINE] = (const char (*)[MAX_LINE]) actions;
+  int v0 = get_action_value(game, const_actions, 0);
+  int v2 = get_action_value(game, const_actions, 2);
   bool forms_trio = v2 == v0;
   if (forms_trio) {
-    collect_trio_actions(game, actions);
+    collect_trio_actions(game, const_actions);
     insert_trio(game, game->current, v0);
   }
   end_turn(game);
@@ -1722,6 +1867,9 @@ void reveal_player_card(struct GameState *game, char player,
  *
  * @param player     The player key to ask (a, b, or c)
  * @param direction  The direction to reveal ("lowest" or "highest")
+ * @effect           Reads a TRIO stream from `stdin` and writes the result to
+ *                   `stdout`; terminates the program if the player asks
+ *                   themselves
  */
 void run_ask(char player, const char *direction) {
   struct AppState app;
@@ -1737,6 +1885,8 @@ void run_ask(char player, const char *direction) {
  * Runs the show subcommand
  *
  * @param direction  The direction to reveal ("lowest" or "highest")
+ * @effect           Reads a TRIO stream from `stdin` and writes the result to
+ *                   `stdout`
  */
 void run_show(const char *direction) {
   struct AppState app;
@@ -1750,6 +1900,8 @@ void run_show(const char *direction) {
  * Runs the flip subcommand
  *
  * @param pos  The 1-based board position to flip
+ * @effect     Reads a TRIO stream from `stdin` and writes the result to
+ *             `stdout`; terminates the program if the position is taken
  */
 void run_flip(int pos) {
   struct AppState app;
@@ -1770,6 +1922,9 @@ void run_flip(int pos) {
 
 /**
  * Runs the init subcommand
+ *
+ * @effect  Reads an INIT stream from `stdin` and writes the resulting TRIO
+ *          stream to `stdout`
  */
 void run_init(void) {
   struct AppState app;
@@ -1780,6 +1935,7 @@ void run_init(void) {
 /**
  * Runs the validate subcommand
  *
+ * @effect  Reads a TRIO stream from `stdin` and writes `valid` to `stdout`
  * @return  0 if valid, 1 otherwise
  */
 int run_validate(void) {
@@ -1791,6 +1947,9 @@ int run_validate(void) {
 
 /**
  * Runs the known subcommand
+ *
+ * @effect  Reads a TRIO stream from `stdin` and writes each player's known
+ *          cards to `stdout`
  */
 void run_known(void) {
   struct AppState app;
@@ -1803,6 +1962,8 @@ void run_known(void) {
  * Runs the hand subcommand
  *
  * @param key  The player key
+ * @effect     Reads a TRIO stream from `stdin` and writes the player's hand to
+ *             `stdout`
  */
 void run_hand(char key) {
   struct AppState app;
@@ -1814,6 +1975,8 @@ void run_hand(char key) {
  * Runs the view subcommand
  *
  * @param key  The player key
+ * @effect     Reads a TRIO stream from `stdin` and writes the corresponding
+ *             VIEW stream to `stdout`
  */
 void run_view(char key) {
   struct AppState app;
@@ -1823,6 +1986,9 @@ void run_view(char key) {
 
 /**
  * Runs the winner subcommand
+ *
+ * @effect  Reads a TRIO stream from `stdin` and writes the winner's name to
+ *          `stdout`
  */
 void run_winner(void) {
   struct AppState app;
@@ -1832,6 +1998,9 @@ void run_winner(void) {
 
 /**
  * Runs the score subcommand
+ *
+ * @effect  Reads a TRIO stream from `stdin` and writes each player's score to
+ *          `stdout`
  */
 void run_score(void) {
   struct AppState app;
@@ -1842,6 +2011,8 @@ void run_score(void) {
 
 /**
  * Runs the board subcommand
+ *
+ * @effect  Reads a TRIO stream from `stdin` and writes the board to `stdout`
  */
 void run_board(void) {
   struct AppState app;
@@ -1851,6 +2022,9 @@ void run_board(void) {
 
 /**
  * Runs the players subcommand
+ *
+ * @effect  Reads a TRIO stream from `stdin` and writes each player's name to
+ *          `stdout`
  */
 void run_players(void) {
   struct AppState app;
@@ -1861,6 +2035,9 @@ void run_players(void) {
 
 /**
  * Runs the current subcommand
+ *
+ * @effect  Reads a TRIO stream from `stdin` and writes the current player's
+ *          name to `stdout`
  */
 void run_current(void) {
   struct AppState app;
@@ -1870,6 +2047,9 @@ void run_current(void) {
 
 /**
  * Runs the turn subcommand
+ *
+ * @effect  Reads a TRIO stream from `stdin` and writes the current turn's
+ *          actions to `stdout`
  */
 void run_turn(void) {
   struct AppState app;
@@ -1879,6 +2059,9 @@ void run_turn(void) {
 
 /**
  * Runs the trios subcommand
+ *
+ * @effect  Reads a TRIO stream from `stdin` and writes each player's collected
+ *          trios to `stdout`
  */
 void run_trios(void) {
   struct AppState app;
@@ -1895,6 +2078,8 @@ void run_trios(void) {
  *
  * @param argc  The number of arguments
  * @param argv  The arguments
+ * @effect      Terminates the program (see the `report_*` functions it calls)
+ *              if the arguments are invalid; otherwise none
  * @return      0 if valid, 1 otherwise
  */
 int check_args(int argc, char *argv[]) {
@@ -1943,6 +2128,8 @@ int check_args(int argc, char *argv[]) {
  *
  * @param argc  The number of arguments
  * @param argv  The arguments
+ * @effect      Runs the requested subcommand, which reads `stdin` and writes
+ *              to `stdout` (see the corresponding `run_*` function)
  * @return      0 on success, 1 otherwise
  */
 int dispatch(int argc, char *argv[]) {
@@ -1992,6 +2179,7 @@ int dispatch(int argc, char *argv[]) {
  *
  * @param argc  The number of arguments
  * @param argv  The arguments
+ * @effect      Runs the program (see `check_args` and `dispatch`)
  */
 int main(int argc, char *argv[]) {
   if (check_args(argc, argv) != 0) return 1;

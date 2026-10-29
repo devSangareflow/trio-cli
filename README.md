@@ -6,8 +6,7 @@ simuler le jeu de cartes
 
 ## Prérequis
 
-- [GCC](https://gcc.gnu.org/) (ou tout compilateur C compatible C99 ou
-  ultérieur)
+- [GCC](https://gcc.gnu.org/) (ou tout compilateur C compatible C11)
 - [GNU Make](https://www.gnu.org/software/make/)
 - [Git](https://git-scm.com/) (nécessaire pour initialiser les sous-modules
   Bats)
@@ -28,7 +27,8 @@ Le projet se compile avec `make`:
 make build
 ```
 
-L'exécutable est alors généré dans `bin/trio`.
+L'exécutable est alors généré dans `bin/trio`. Le programme est compilé avec
+le standard C11 (`-std=c11`), avec les options `-Wall -Wextra -Wpedantic`.
 
 ## Tests
 

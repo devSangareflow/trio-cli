@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -Wall -Wextra
+CFLAGS = -std=c11 -Wall -Wextra -Wpedantic
 SRC = src/trio.c
 BIN = bin/trio
 BATS = bats/bats-core/bin/bats
