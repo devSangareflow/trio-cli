@@ -6,8 +6,7 @@ simuler le jeu de cartes
 
 ## Prérequis
 
-- [GCC](https://gcc.gnu.org/) (ou tout compilateur C compatible C99 ou
-  ultérieur)
+- [GCC](https://gcc.gnu.org/) (ou tout compilateur C compatible C11)
 - [GNU Make](https://www.gnu.org/software/make/)
 - [Git](https://git-scm.com/) (nécessaire pour initialiser les sous-modules
   Bats)
@@ -28,7 +27,15 @@ Le projet se compile avec `make`:
 make build
 ```
 
-L'exécutable est alors généré dans `bin/trio`.
+L'exécutable est alors généré dans `bin/trio`. Le programme est compilé avec
+le standard C11 (`-std=c11`), avec les options `-Wall -Wextra -Wpedantic`.
+
+La compilation est *séparée*: chaque fichier `src/*.c` est d'abord compilé en
+un fichier objet dans le répertoire `build`, puis les fichiers objets sont
+liés pour produire l'exécutable. Les dépendances envers les fichiers d'en-tête
+sont générées automatiquement par le compilateur (options `-MMD -MP`), de sorte
+que seuls les fichiers touchés par une modification sont recompilés. La
+commande `make clean` supprime les répertoires `bin` et `build`.
 
 ## Tests
 
@@ -41,6 +48,63 @@ make test
 
 (`make test-ci` produit une sortie plus compacte, utilisée par l'intégration
 continue.)
+
+## Structure du projet
+
+Le code source, dans le répertoire `src`, est découpé en *modules*. Chaque
+module est formé d'un fichier d'en-tête (`.h`), qui déclare son interface
+publique, et d'un fichier d'implémentation (`.c`). La plupart des modules sont
+organisés autour d'un type de données, accompagné des fonctions qui le
+manipulent:
+
+| Module        | Type             | Responsabilité                                                                                                    |
+| ------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `report`      |                  | Signalement des erreurs: chaque fonction affiche un message sur `stderr` et termine le programme                  |
+| `player`      | `struct Player`  | Un joueur: nom, main, trios collectés et cartes connues                                                           |
+| `board`       | `struct Board`   | Le plateau: valeur et état (caché, connu ou collecté) de chacune des 9 positions                                  |
+| `turn`        | `struct Turn`    | Les actions effectuées pendant le tour courant et leur format texte (`b lowest`, `board 5`)                       |
+| `game`        | `struct Game`    | Une partie: joueurs, joueur courant, plateau et tour; règles du jeu et validation de la cohérence d'une partie     |
+| `stream`      |                  | Lecture et écriture des flux INIT, TRIO et VIEW; validation de la structure d'un flux TRIO                        |
+| `subcommands` |                  | Exécution de chacune des sous-commandes                                                                           |
+
+Le fichier `trio.c`, qui n'a pas de fichier d'en-tête, contient la fonction
+`main`, la validation des arguments de la ligne de commande, l'aiguillage vers
+la bonne sous-commande et l'aide.
+
+Les dépendances entre les modules sont organisées en couches, sans dépendance
+circulaire: un module ne dépend que de modules situés plus haut dans le
+diagramme suivant.
+
+```
+report   player   board   turn
+   \        \       |      /
+    \        `---- game --'
+     \              |
+      `-------- stream
+                    |
+               subcommands
+                    |
+                  trio.c
+```
+
+Les conventions suivantes sont respectées dans tous les modules:
+
+- Chaque fichier d'en-tête est protégé contre les inclusions multiples
+  (`#ifndef`/`#define`/`#endif`).
+- Toutes les fonctions d'un module, publiques ou non, sont préfixées par le
+  nom du module (par exemple `player_print_hand` ou `board_flip`).
+- Les fonctions qui ne sont utilisées qu'à l'intérieur d'un module sont
+  déclarées `static` et n'apparaissent pas dans son fichier d'en-tête.
+- La *docstring* d'une fonction publique se trouve dans le fichier d'en-tête,
+  au-dessus de son prototype. Celle d'une fonction `static` se trouve dans le
+  fichier `.c`, au-dessus de sa définition.
+- Les champs d'une structure peuvent être lus par n'importe quel module, mais
+  ne sont modifiés que par les fonctions du module qui la définit (par exemple,
+  le module `stream` utilise `player_set_hand` pour remplir la main d'un
+  joueur).
+- Les modules `player`, `board` et `turn` ne signalent aucune erreur: ils
+  offrent des fonctions de requête (par exemple `player_is_hand_sorted`), et ce
+  sont les modules `game` et `stream` qui signalent les incohérences trouvées.
 
 ## Fonctionnement général
 
