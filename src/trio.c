@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "board.h"
 #include "player.h"
 #include "report.h"
 
@@ -52,14 +53,6 @@ enum Section {
   SECTION_KNOWN
 };
 
-// The state of the board
-struct BoardState {
-  // The card values on the board
-  int cards[9];
-  // The state of each position ('?', '_', or 'K')
-  char state[9];
-};
-
 // The state of the current turn
 struct TurnState {
   // The number of actions taken this turn
@@ -75,7 +68,7 @@ struct GameState {
   // The index of the current player
   int current;
   // The board state
-  struct BoardState board;
+  struct Board board;
   // The current turn state
   struct TurnState turn;
 };
@@ -131,8 +124,7 @@ struct AppState {
 void init_game_state(struct GameState *game) {
   game->current = 0;
   game->turn.num_actions = 0;
-  for (int c = 0; c < 9; c++)
-    game->board.state[c] = '?';
+  board_init(&game->board);
   for (int p = 0; p < 3; p++)
     player_init(&game->players[p]);
 }
@@ -246,11 +238,11 @@ bool has_extra_token(const char *p) {
  */
 void parse_board_line(struct AppState *app, const char *line) {
   const char *p = line + 7;
-  int consumed;
+  int value, consumed;
   app->parsing.num_board_values = 0;
-  for (int c = 0; c < 9; c++) {
-    if (sscanf(p, " %d%n",
-               &app->game.board.cards[c], &consumed) != 1) break;
+  for (int pos = 1; pos <= BOARD_SIZE; pos++) {
+    if (sscanf(p, " %d%n", &value, &consumed) != 1) break;
+    board_set_card(&app->game.board, pos, value);
     p += consumed;
     app->parsing.num_board_values++;
   }
@@ -266,10 +258,10 @@ void parse_board_line(struct AppState *app, const char *line) {
 void parse_board_state_line(struct AppState *app, const char *line) {
   const char *p = line + 13;
   app->parsing.num_board_state_values = 0;
-  for (int c = 0; c < 9; c++) {
+  for (int pos = 1; pos <= BOARD_SIZE; pos++) {
     p += strspn(p, " ");
     if (*p == '\n' || *p == '\0') break;
-    app->game.board.state[c] = *p;
+    board_set_state(&app->game.board, pos, *p);
     p++;
     app->parsing.num_board_state_values++;
   }
@@ -495,23 +487,6 @@ void print_winner(const struct GameState *state) {
 }
 
 /**
- * Prints the public view of the board
- *
- * @param board  The board state to print from
- * @effect       Writes the public board state to `stdout`
- */
-void print_board(const struct BoardState *board) {
-  for (int c = 0; c < 9; c++) {
-    if (c > 0) printf(" ");
-    if (board->state[c] == 'K')
-      printf("%d", board->cards[c]);
-    else
-      printf("%c", board->state[c]);
-  }
-  printf("\n");
-}
-
-/**
  * Prints the "players:" section, listing each player's key and name
  *
  * @param game  The game state to print from
@@ -572,7 +547,7 @@ void print_trios_section(const struct GameState *game) {
  * @param board  The board state to print from
  * @effect       Writes the `board:` line to `stdout`
  */
-void print_raw_board_line(const struct BoardState *board) {
+void print_raw_board_line(const struct Board *board) {
   printf("board:");
   for (int c = 0; c < 9; c++)
     printf(" %d", board->cards[c]);
@@ -622,7 +597,7 @@ void print_trio_stream(const struct GameState *game) {
  * @param board  The board state to print from
  * @effect       Writes the `board:` line of a VIEW stream to `stdout`
  */
-void print_view_board_line(const struct BoardState *board) {
+void print_view_board_line(const struct Board *board) {
   printf("board:");
   for (int c = 0; c < 9; c++) {
     if (board->state[c] == 'K')
@@ -723,11 +698,9 @@ void print_help(void) {
  *              if an invalid value is found; otherwise none
  */
 void validate_board_state_values(const struct GameState *game) {
-  for (int c = 0; c < 9; c++) {
-    char s = game->board.state[c];
-    if (s != '?' && s != 'K' && s != '_')
-      report_invalid_board_state_value(s);
-  }
+  char s;
+  if (board_find_invalid_state(&game->board, &s))
+    report_invalid_board_state_value(s);
 }
 
 /**
@@ -738,11 +711,9 @@ void validate_board_state_values(const struct GameState *game) {
  *              invalid value is found; otherwise none
  */
 void validate_board_values(const struct GameState *game) {
-  for (int c = 0; c < 9; c++) {
-    int v = game->board.cards[c];
-    if (game->board.state[c] != '_' && (v < 1 || v > 12))
-      report_invalid_board_value(v);
-  }
+  int v;
+  if (board_find_invalid_card(&game->board, &v))
+    report_invalid_board_value(v);
 }
 
 /**
@@ -852,7 +823,7 @@ int get_action_value(const struct GameState *game,
                      const char actions[][MAX_LINE], int action_idx) {
   const char *action = actions[action_idx];
   if (strncmp(action, "board ", 6) == 0) {
-    return game->board.cards[action[6] - '1'];
+    return board_card(&game->board, action[6] - '0');
   }
   int p = action[0] - 'a';
   if (p < 0 || p > 2 || action[1] != ' ') return 0;
@@ -1048,8 +1019,9 @@ void validate_card_counts(const struct GameState *game) {
     for (int p = 0; p < 3; p++)
       for (int c = 0; c < game->players[p].hand_size; c++)
         if (game->players[p].hand[c] == v) count++;
-    for (int c = 0; c < 9; c++)
-      if (game->board.state[c] != '_' && game->board.cards[c] == v)
+    for (int pos = 1; pos <= BOARD_SIZE; pos++)
+      if (!board_is_taken(&game->board, pos) &&
+          board_card(&game->board, pos) == v)
         count++;
     for (int p = 0; p < 3; p++)
       for (int t = 0; t < game->players[p].num_trios; t++)
@@ -1067,15 +1039,15 @@ void validate_card_counts(const struct GameState *game) {
  *              a collected value isn't in any trios; otherwise none
  */
 void validate_taken_board_positions(const struct GameState *game) {
-  for (int c = 0; c < 9; c++) {
-    if (game->board.state[c] != '_') continue;
-    int v = game->board.cards[c];
+  for (int pos = 1; pos <= BOARD_SIZE; pos++) {
+    if (!board_is_taken(&game->board, pos)) continue;
+    int v = board_card(&game->board, pos);
     bool found = false;
     for (int p = 0; p < 3 && !found; p++)
       for (int t = 0; t < game->players[p].num_trios && !found; t++)
         if (game->players[p].trios[t] == v) found = true;
     if (!found)
-      report_taken_board_not_in_trios(c + 1, v);
+      report_taken_board_not_in_trios(pos, v);
   }
 }
 
@@ -1143,7 +1115,7 @@ void collect_trio_actions(struct GameState *game,
   for (int i = 0; i < 3; i++) {
     const char *action = actions[i];
     if (strncmp(action, "board ", 6) == 0) {
-      game->board.state[action[6] - '1'] = '_';
+      board_take(&game->board, action[6] - '0');
       continue;
     }
     bool first = true;
@@ -1287,10 +1259,9 @@ void run_flip(int pos) {
   struct AppState app;
   read_trio_stream(&app);
   struct GameState *game = &app.game;
-  if (game->board.state[pos - 1] == '_')
+  if (board_is_taken(&game->board, pos))
     report_board_position_already_taken(pos);
-  if (game->board.state[pos - 1] == '?')
-    game->board.state[pos - 1] = 'K';
+  board_flip(&game->board, pos);
   char action_str[MAX_LINE];
   snprintf(action_str, MAX_LINE, "board %d", pos);
   if (game->turn.num_actions < 2)
@@ -1397,7 +1368,7 @@ void run_score(void) {
 void run_board(void) {
   struct AppState app;
   read_trio_stream(&app);
-  print_board(&app.game.board);
+  board_print(&app.game.board);
 }
 
 /**
