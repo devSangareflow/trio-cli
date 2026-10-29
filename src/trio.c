@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "player.h"
 #include "report.h"
 
 // Constants
@@ -9,8 +10,6 @@
 
 // The maximum length of a line read on stdin
 #define MAX_LINE 50
-// The maximum length of a player's name
-#define MAX_PLAYER_NAME 30
 
 // Types
 // -----
@@ -53,24 +52,6 @@ enum Section {
   SECTION_KNOWN
 };
 
-// The state of a single player
-struct PlayerState {
-  // The player's name
-  char name[MAX_PLAYER_NAME + 1];
-  // The number of trios collected
-  int num_trios;
-  // The values of collected trios
-  int trios[3];
-  // The number of cards in hand
-  int hand_size;
-  // The cards in hand
-  int hand[9];
-  // The number of known lowest cards
-  int known_lowest;
-  // The number of known highest cards
-  int known_highest;
-};
-
 // The state of the board
 struct BoardState {
   // The card values on the board
@@ -90,7 +71,7 @@ struct TurnState {
 // The game state
 struct GameState {
   // The player states
-  struct PlayerState players[3];
+  struct Player players[3];
   // The index of the current player
   int current;
   // The board state
@@ -152,12 +133,8 @@ void init_game_state(struct GameState *game) {
   game->turn.num_actions = 0;
   for (int c = 0; c < 9; c++)
     game->board.state[c] = '?';
-  for (int p = 0; p < 3; p++) {
-    game->players[p].num_trios = 0;
-    game->players[p].hand_size = 0;
-    game->players[p].known_lowest = 0;
-    game->players[p].known_highest = 0;
-  }
+  for (int p = 0; p < 3; p++)
+    player_init(&game->players[p]);
 }
 
 /**
@@ -200,9 +177,7 @@ void parse_player_line(struct GameState *state, const char *line, int n) {
   const char *name = line + 5;
   int len = strlen(name);
   if (len > 0 && name[len - 1] == '\n') --len;
-  len = len < MAX_PLAYER_NAME ? len : MAX_PLAYER_NAME;
-  strncpy(state->players[n].name, name, len);
-  state->players[n].name[len] = '\0';
+  player_set_name(&state->players[n], name, len);
 }
 
 /**
@@ -240,14 +215,16 @@ void parse_turn_line(struct GameState *state, char *line) {
  * @param n      The index of the player
  */
 void parse_trios_line(struct GameState *state, const char *line, int n) {
-  state->players[n].num_trios = 0;
+  int trios[MAX_TRIOS];
+  int num_trios = 0;
   const char *p = line + 5;
   int value;
-  while (sscanf(p, "%d", &value) == 1 && state->players[n].num_trios < 3) {
-    state->players[n].trios[state->players[n].num_trios++] = value;
+  while (sscanf(p, "%d", &value) == 1 && num_trios < MAX_TRIOS) {
+    trios[num_trios++] = value;
     while (*p == ' ') p++;
     while (*p >= '0' && *p <= '9') p++;
   }
+  player_set_trios(&state->players[n], trios, num_trios);
 }
 
 /**
@@ -307,13 +284,16 @@ void parse_board_state_line(struct AppState *app, const char *line) {
  * @param n      The index of the player
  */
 void parse_hand_line(struct GameState *state, const char *line, int n) {
-  state->players[n].hand_size = 0;
+  int hand[MAX_HAND_SIZE];
+  int hand_size = 0;
   const char *p = line + 5;
   int value, consumed;
-  while (sscanf(p, " %d%n", &value, &consumed) == 1) {
-    state->players[n].hand[state->players[n].hand_size++] = value;
+  while (hand_size < MAX_HAND_SIZE &&
+         sscanf(p, " %d%n", &value, &consumed) == 1) {
+    hand[hand_size++] = value;
     p += consumed;
   }
+  player_set_hand(&state->players[n], hand, hand_size);
 }
 
 /**
@@ -327,10 +307,10 @@ void parse_known_line(struct AppState *app, const char *line, int *n) {
   if (line[2] >= 'a' && line[2] <= 'c' && line[3] == ':') {
     *n = line[2] - 'a';
   } else if (strncmp(line + 4, "lowest: ", 8) == 0) {
-    app->game.players[*n].known_lowest = line[12] - '0';
+    player_set_known(&app->game.players[*n], true, line[12] - '0');
     app->parsing.known_lowest_count[*n]++;
   } else if (strncmp(line + 4, "highest: ", 9) == 0) {
-    app->game.players[*n].known_highest = line[13] - '0';
+    player_set_known(&app->game.players[*n], false, line[13] - '0');
     app->parsing.known_highest_count[*n]++;
   }
 }
@@ -478,33 +458,6 @@ void read_game_state(struct AppState *app) {
 // --------
 
 /**
- * Prints a single player's name
- *
- * @param player  The player state to print from
- * @effect        Writes the player's name to `stdout`
- */
-void print_player(const struct PlayerState *player) {
-  printf("%s\n", player->name);
-}
-
-/**
- * Prints the trios of a single player
- *
- * @param player  The player state to print from
- * @effect        Writes the player's collected trios to `stdout`
- */
-void print_trio(const struct PlayerState *player) {
-  if (player->num_trios == 0) {
-    printf("%s: none\n", player->name);
-  } else {
-    printf("%s:", player->name);
-    for (int t = 0; t < player->num_trios; t++)
-      printf(" %d", player->trios[t]);
-    printf("\n");
-  }
-}
-
-/**
  * Prints the actions taken in the current turn
  *
  * @param state  The game state to print from
@@ -522,16 +475,6 @@ void print_turn(const struct GameState *state) {
         printf("%s\n", action);
     }
   }
-}
-
-/**
- * Prints the score of a single player
- *
- * @param player  The player state to print from
- * @effect        Writes the player's score to `stdout`
- */
-void print_score(const struct PlayerState *player) {
-  printf("%s: %d\n", player->name, player->num_trios);
 }
 
 /**
@@ -566,66 +509,6 @@ void print_board(const struct BoardState *board) {
       printf("%c", board->state[c]);
   }
   printf("\n");
-}
-
-/**
- * Prints the hand of a single player
- *
- * @param player  The player state to print from
- * @effect        Writes the player's hand to `stdout`
- */
-void print_hand(const struct PlayerState *player) {
-  for (int c = 0; c < player->hand_size; c++) {
-    if (c > 0) printf(" ");
-    printf("%d", player->hand[c]);
-  }
-  printf("\n");
-}
-
-/**
- * Prints the known lowest or highest cards of a player
- *
- * @param player  The player state to print from
- * @param label   "lowest" or "highest"
- * @param count   The number of known cards
- * @param start   The starting index in the hand
- * @effect        Writes to `stdout`, without a trailing newline
- */
-void print_known_cards(const struct PlayerState *player, const char *label,
-                       int count, int start) {
-  if (count == 1) {
-    printf("%s card is %d", label, player->hand[start]);
-  } else {
-    printf("%s cards are", label);
-    for (int c = 0; c < count; c++)
-      printf(" %d", player->hand[start + c]);
-  }
-}
-
-/**
- * Prints the publicly known cards of a single player
- *
- * @param player  The player state to print from
- * @effect        Writes the player's publicly known cards to `stdout`
- */
-void print_known(const struct PlayerState *player) {
-  int lo = player->known_lowest;
-  int hi = player->known_highest;
-  printf("%s: ", player->name);
-  if (lo == 0 && hi == 0) {
-    printf("no known card\n");
-  } else if (lo > 0 && hi == 0) {
-    print_known_cards(player, "lowest", lo, 0);
-    printf("\n");
-  } else if (lo == 0 && hi > 0) {
-    print_known_cards(player, "highest", hi, player->hand_size - hi);
-    printf("\n");
-  } else {
-    print_known_cards(player, "lowest", lo, 0);
-    printf(", ");
-    print_known_cards(player, "highest", hi, player->hand_size - hi);
-    printf("\n");
-  }
 }
 
 /**
@@ -760,7 +643,7 @@ void print_view_board_line(const struct BoardState *board) {
  * @param is_owner  Whether the hand belongs to the player viewing the stream
  * @effect          Writes one player's hand line of a VIEW stream to `stdout`
  */
-void print_view_hand_line(const struct PlayerState *player, char key,
+void print_view_hand_line(const struct Player *player, char key,
                           bool is_owner) {
   printf("  %c:", key);
   if (is_owner) {
@@ -871,9 +754,8 @@ void validate_board_values(const struct GameState *game) {
  */
 void validate_trios_sorted(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
-    for (int t = 1; t < game->players[p].num_trios; t++)
-      if (game->players[p].trios[t] < game->players[p].trios[t - 1])
-        report_trios_not_sorted(p);
+    if (!player_are_trios_sorted(&game->players[p]))
+      report_trios_not_sorted(p);
 }
 
 /**
@@ -884,12 +766,10 @@ void validate_trios_sorted(const struct GameState *game) {
  *              invalid value is found; otherwise none
  */
 void validate_trios_values(const struct GameState *game) {
+  int v;
   for (int p = 0; p < 3; p++)
-    for (int t = 0; t < game->players[p].num_trios; t++) {
-      int v = game->players[p].trios[t];
-      if (v < 1 || v > 12)
-        report_invalid_trios_value(v);
-    }
+    if (player_find_invalid_trios_value(&game->players[p], &v))
+      report_invalid_trios_value(v);
 }
 
 /**
@@ -925,9 +805,8 @@ void validate_known_values(const struct GameState *game) {
  */
 void validate_hand_sorted(const struct GameState *game) {
   for (int p = 0; p < 3; p++)
-    for (int c = 1; c < game->players[p].hand_size; c++)
-      if (game->players[p].hand[c] < game->players[p].hand[c - 1])
-        report_hand_not_sorted(p);
+    if (!player_is_hand_sorted(&game->players[p]))
+      report_hand_not_sorted(p);
 }
 
 /**
@@ -938,12 +817,10 @@ void validate_hand_sorted(const struct GameState *game) {
  *              invalid value is found; otherwise none
  */
 void validate_hand_values(const struct GameState *game) {
+  int v;
   for (int p = 0; p < 3; p++)
-    for (int c = 0; c < game->players[p].hand_size; c++) {
-      int v = game->players[p].hand[c];
-      if (v < 1 || v > 12)
-        report_invalid_hand_value(v);
-    }
+    if (player_find_invalid_hand_value(&game->players[p], &v))
+      report_invalid_hand_value(v);
 }
 
 /**
@@ -986,12 +863,7 @@ int get_action_value(const struct GameState *game,
         strcmp(actions[i] + 2, action + 2) == 0)
       count++;
   }
-  int sz = game->players[p].hand_size;
-  if (is_lowest) {
-    return count < sz ? game->players[p].hand[count] : 0;
-  } else {
-    return count < sz ? game->players[p].hand[sz - 1 - count] : 0;
-  }
+  return player_card(&game->players[p], is_lowest, count);
 }
 
 /**
@@ -1245,24 +1117,6 @@ void read_trio_stream(struct AppState *app) {
 }
 
 /**
- * Inserts a trio value into a player's trios list in sorted order
- *
- * @param game   The game state to update
- * @param p      The player index (0=a, 1=b, 2=c)
- * @param value  The trio value to insert
- */
-void insert_trio(struct GameState *game, int p, int value) {
-  int n = game->players[p].num_trios;
-  int i = n;
-  while (i > 0 && game->players[p].trios[i - 1] > value) {
-    game->players[p].trios[i] = game->players[p].trios[i - 1];
-    --i;
-  }
-  game->players[p].trios[i] = value;
-  ++game->players[p].num_trios;
-}
-
-/**
  * Returns true if two turn actions target the same player and direction
  * (e.g., both "b lowest"), false otherwise
  *
@@ -1272,20 +1126,6 @@ void insert_trio(struct GameState *game, int p, int value) {
  */
 bool same_player_action(const char *a, const char *b) {
   return a[0] == b[0] && strcmp(a + 2, b + 2) == 0;
-}
-
-/**
- * Returns the known-card count remaining after collecting `count` cards from
- * that end of the hand: cards that were counted as known are now gone, but
- * any further known cards shift into view and stay known, so the count never
- * drops below 0
- *
- * @param known  The known-card count before collection
- * @param count  The number of cards collected from that end of the hand
- * @return       The known-card count after collection
- */
-int collected_known_count(int known, int count) {
-  return known > count ? known - count : 0;
 }
 
 /**
@@ -1317,16 +1157,7 @@ void collect_trio_actions(struct GameState *game,
         ++count;
     int p = action[0] - 'a';
     bool is_lowest = strcmp(action + 2, "lowest") == 0;
-    game->players[p].hand_size -= count;
-    if (is_lowest) {
-      for (int c = 0; c < game->players[p].hand_size; c++)
-        game->players[p].hand[c] = game->players[p].hand[c + count];
-      game->players[p].known_lowest =
-          collected_known_count(game->players[p].known_lowest, count);
-    } else {
-      game->players[p].known_highest =
-          collected_known_count(game->players[p].known_highest, count);
-    }
+    player_remove_cards(&game->players[p], is_lowest, count);
   }
 }
 
@@ -1380,7 +1211,7 @@ bool resolve_turn_action(struct GameState *game, const char *action_str) {
   bool forms_trio = v2 == v0;
   if (forms_trio) {
     collect_trio_actions(game, const_actions);
-    insert_trio(game, game->current, v0);
+    player_add_trio(&game->players[game->current], v0);
   }
   end_turn(game);
   return forms_trio;
@@ -1407,12 +1238,8 @@ void reveal_player_card(struct GameState *game, char player,
   } else {
     bumps_known_count = !resolve_turn_action(game, action_str);
   }
-  if (bumps_known_count) {
-    if (is_lowest)
-      ++game->players[p].known_lowest;
-    else
-      ++game->players[p].known_highest;
-  }
+  if (bumps_known_count)
+    player_reveal_card(&game->players[p], is_lowest);
 }
 
 /**
@@ -1508,7 +1335,7 @@ void run_known(void) {
   struct AppState app;
   read_trio_stream(&app);
   for (int p = 0; p < 3; p++)
-    print_known(&app.game.players[p]);
+    player_print_known(&app.game.players[p]);
 }
 
 /**
@@ -1521,7 +1348,7 @@ void run_known(void) {
 void run_hand(char key) {
   struct AppState app;
   read_trio_stream(&app);
-  print_hand(&app.game.players[key - 'a']);
+  player_print_hand(&app.game.players[key - 'a']);
 }
 
 /**
@@ -1559,7 +1386,7 @@ void run_score(void) {
   struct AppState app;
   read_trio_stream(&app);
   for (int p = 0; p < 3; p++)
-    print_score(&app.game.players[p]);
+    player_print_score(&app.game.players[p]);
 }
 
 /**
@@ -1583,7 +1410,7 @@ void run_players(void) {
   struct AppState app;
   read_trio_stream(&app);
   for (int p = 0; p < 3; p++)
-    print_player(&app.game.players[p]);
+    player_print_name(&app.game.players[p]);
 }
 
 /**
@@ -1595,7 +1422,7 @@ void run_players(void) {
 void run_current(void) {
   struct AppState app;
   read_trio_stream(&app);
-  print_player(&app.game.players[app.game.current]);
+  player_print_name(&app.game.players[app.game.current]);
 }
 
 /**
@@ -1620,7 +1447,7 @@ void run_trios(void) {
   struct AppState app;
   read_trio_stream(&app);
   for (int p = 0; p < 3; p++)
-    print_trio(&app.game.players[p]);
+    player_print_trios(&app.game.players[p]);
 }
 
 // CLI
