@@ -48,9 +48,8 @@ static void print_help(void) {
  * @param argv  The arguments
  * @effect      Terminates the program (see the `report_*` functions it calls)
  *              if the arguments are invalid; otherwise none
- * @return      0 if valid, 1 otherwise
  */
-static int check_args(int argc, char *argv[]) {
+static void check_args(int argc, char *argv[]) {
   if (argc == 1 || strcmp(argv[1], "help") == 0) {
     if (argc > 2) report_too_many_args();
   } else if (strcmp(argv[1], "hand") == 0 || strcmp(argv[1], "view") == 0) {
@@ -88,7 +87,6 @@ static int check_args(int argc, char *argv[]) {
   } else if (argc > 2) {
     report_too_many_args();
   }
-  return 0;
 }
 
 /**
@@ -97,10 +95,10 @@ static int check_args(int argc, char *argv[]) {
  * @param argc  The number of arguments
  * @param argv  The arguments
  * @effect      Runs the requested subcommand, which reads `stdin` and writes
- *              to `stdout` (see the corresponding `run_*` function)
- * @return      0 on success, 1 otherwise
+ *              to `stdout` (see the corresponding `subcommands_run_*`
+ *              function)
  */
-static int dispatch(int argc, char *argv[]) {
+static void dispatch(int argc, char *argv[]) {
   if (argc == 1 || strcmp(argv[1], "help") == 0) {
     print_help();
   } else if (strcmp(argv[1], "players") == 0) {
@@ -132,11 +130,10 @@ static int dispatch(int argc, char *argv[]) {
   } else if (strcmp(argv[1], "init") == 0) {
     subcommands_run_init();
   } else if (strcmp(argv[1], "validate") == 0) {
-    return subcommands_run_validate();
+    subcommands_run_validate();
   } else {
     report_unknown_subcommand(argv[1]);
   }
-  return 0;
 }
 
 // Main
@@ -148,8 +145,10 @@ static int dispatch(int argc, char *argv[]) {
  * @param argc  The number of arguments
  * @param argv  The arguments
  * @effect      Runs the program (see `check_args` and `dispatch`)
+ * @return      0, since any error terminates the program with exit code 1
  */
 int main(int argc, char *argv[]) {
-  if (check_args(argc, argv) != 0) return 1;
-  return dispatch(argc, argv);
+  check_args(argc, argv);
+  dispatch(argc, argv);
+  return 0;
 }

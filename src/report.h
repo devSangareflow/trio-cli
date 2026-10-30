@@ -43,7 +43,7 @@ void report_unknown_subcommand(const char *cmd);
 /**
  * Reports a "missing field" error and exits
  *
- * @param type  The field type ("key" or "section")
+ * @param type  The field type (`key` or `section`)
  * @param name  The field name
  * @effect      Writes an error message to `stderr` and terminates the program
  *              with exit code 1
@@ -53,7 +53,7 @@ void report_missing_field(const char *type, const char *name);
 /**
  * Reports a "duplicate field" error and exits
  *
- * @param type  The field type ("key" or "section")
+ * @param type  The field type (`key` or `section`)
  * @param name  The field name
  * @effect      Writes an error message to `stderr` and terminates the program
  *              with exit code 1
@@ -63,8 +63,8 @@ void report_duplicate_field(const char *type, const char *name);
 /**
  * Reports a "wrong entry count" error and exits
  *
- * @param label  The section or field label (e.g. "players section")
- * @param unit   The unit name (e.g. "entries" or "values")
+ * @param label  The section or field label (e.g. `players section`)
+ * @param unit   The unit name (e.g. `entries` or `values`)
  * @param n      The expected count
  * @effect       Writes an error message to `stderr` and terminates the program
  *               with exit code 1
@@ -74,7 +74,7 @@ void report_wrong_count(const char *label, const char *unit, int n);
 /**
  * Reports a "wrong section key" error and exits
  *
- * @param section   The section name (e.g. "players")
+ * @param section   The section name (e.g. `players`)
  * @param expected  The expected key character
  * @param got       The actual key character found
  * @effect          Writes an error message to `stderr` and terminates the

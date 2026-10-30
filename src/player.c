@@ -194,7 +194,7 @@ void player_print_hand(const struct Player *player) {
  * Prints the known lowest or highest cards of a player
  *
  * @param player  The player to print from
- * @param label   "lowest" or "highest"
+ * @param label   `lowest` or `highest`
  * @param count   The number of known cards
  * @param start   The starting index in the hand
  * @effect        Writes to `stdout`, without a trailing newline

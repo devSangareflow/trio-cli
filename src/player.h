@@ -162,9 +162,11 @@ int player_count_trios(const struct Player *player, int value);
 void player_reveal_card(struct Player *player, bool is_lowest);
 
 /**
- * Removes cards collected in a trio from one end of a player's hand. The
- * known-card count at that end decreases by as many cards as were removed,
- * since the remaining known cards stay known, but never drops below 0
+ * Removes cards collected in a trio from one end of a player's hand
+ *
+ * The known-card count at that end decreases by as many cards as were
+ * removed, since the remaining known cards stay known, but never drops below
+ * 0.
  *
  * @param player     The player to update
  * @param is_lowest  true to remove the lowest cards, false the highest ones

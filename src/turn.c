@@ -62,12 +62,13 @@ bool turn_reveal_is_lowest(const char *action) {
 }
 
 /**
- * Returns true if two actions target the same player and direction (e.g.,
- * both "b lowest"), false otherwise
+ * Returns true if two actions target the same player and direction (e.g.
+ * both `b lowest`)
  *
  * @param a  The first action
  * @param b  The second action
- * @return   true if both actions target the same player and direction
+ * @return   true if both actions target the same player and direction, false
+ *           otherwise
  */
 static bool turn_same_action(const char *a, const char *b) {
   return a[0] == b[0] && strcmp(a + 2, b + 2) == 0;

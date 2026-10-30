@@ -38,7 +38,7 @@ void subcommands_run_current(void);
 /**
  * Runs the hand subcommand
  *
- * @param key  The player key
+ * @param key  The player key (a, b or c)
  * @effect     Reads a TRIO stream from `stdin` and writes the player's hand to
  *             `stdout`
  */
@@ -88,14 +88,13 @@ void subcommands_run_turn(void);
  * Runs the validate subcommand
  *
  * @effect  Reads a TRIO stream from `stdin` and writes `valid` to `stdout`
- * @return  0 if valid, 1 otherwise
  */
-int subcommands_run_validate(void);
+void subcommands_run_validate(void);
 
 /**
  * Runs the view subcommand
  *
- * @param key  The player key
+ * @param key  The player key (a, b or c)
  * @effect     Reads a TRIO stream from `stdin` and writes the corresponding
  *             VIEW stream to `stdout`
  */
@@ -115,13 +114,13 @@ void subcommands_run_winner(void);
 /**
  * Runs the ask subcommand
  *
- * @param player     The player key to ask (a, b, or c)
- * @param direction  The direction to reveal ("lowest" or "highest")
+ * @param key        The key of the player to ask (a, b or c)
+ * @param direction  The direction to reveal (`lowest` or `highest`)
  * @effect           Reads a TRIO stream from `stdin` and writes the result to
  *                   `stdout`; terminates the program if the player asks
  *                   themselves
  */
-void subcommands_run_ask(char player, const char *direction);
+void subcommands_run_ask(char key, const char *direction);
 
 /**
  * Runs the flip subcommand
@@ -135,7 +134,7 @@ void subcommands_run_flip(int pos);
 /**
  * Runs the show subcommand
  *
- * @param direction  The direction to reveal ("lowest" or "highest")
+ * @param direction  The direction to reveal (`lowest` or `highest`)
  * @effect           Reads a TRIO stream from `stdin` and writes the result to
  *                   `stdout`
  */

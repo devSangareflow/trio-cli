@@ -89,7 +89,7 @@ void game_flip_card(struct Game *game, int pos);
 void game_print_turn(const struct Game *game);
 
 /**
- * Prints the winner, or "none" if no trios have been collected yet
+ * Prints the winner, or `none` if no trios have been collected yet
  *
  * @param game  The game to print
  * @effect      Writes the winner's name, or `none`, to `stdout`

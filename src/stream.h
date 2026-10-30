@@ -18,7 +18,7 @@
 // -------
 
 /**
- * Reads an INIT stream from stdin into a game, without validating it
+ * Reads an INIT stream from `stdin` into a game, without validating it
  *
  * @param game  The game to populate
  * @effect      Reads a stream from `stdin`
@@ -26,7 +26,7 @@
 void stream_read_init(struct Game *game);
 
 /**
- * Reads and validates a TRIO stream from stdin into a game
+ * Reads and validates a TRIO stream from `stdin` into a game
  *
  * @param game  The game to populate
  * @effect      Reads a stream from `stdin`; writes an error message to
@@ -39,17 +39,17 @@ void stream_read_trio(struct Game *game);
 // -------
 
 /**
- * Prints a full TRIO stream of the current game state to stdout
+ * Prints the TRIO stream of a game
  *
- * @param game  The game state to print
+ * @param game  The game to print
  * @effect      Writes a full TRIO stream to `stdout`
  */
 void stream_print_trio(const struct Game *game);
 
 /**
- * Prints a player view (.trio.view stream) of the game state
+ * Prints the VIEW stream of a game for a player
  *
- * @param game    The game state to print
+ * @param game    The game to print
  * @param viewer  The index of the viewing player (0=a, 1=b, 2=c)
  * @effect        Writes a full VIEW stream to `stdout`
  */

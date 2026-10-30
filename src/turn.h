@@ -82,7 +82,8 @@ bool turn_is_valid_action(const char *action);
  * Returns true if an action flips a card of the board
  *
  * @param action  The action
- * @return        true if the action is of the form `board <1-9>`
+ * @return        true if the action is of the form `board <1-9>`, false
+ *                otherwise
  */
 bool turn_is_flip(const char *action);
 
@@ -113,8 +114,10 @@ bool turn_reveal_is_lowest(const char *action);
 
 /**
  * Returns the number of actions preceding an action of a turn that are
- * identical to it. For an action revealing a player's card, it is the rank
- * of the revealed card from that end of the hand.
+ * identical to it
+ *
+ * For an action revealing a player's card, it is the rank of the revealed
+ * card from that end of the hand.
  *
  * @param turn   The turn
  * @param index  The index of the action in the turn

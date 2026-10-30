@@ -76,10 +76,11 @@ static void game_end_turn(struct Game *game) {
 }
 
 /**
- * Resolves the action that was just added to the current turn. The second
- * action ends the turn if its revealed value differs from the first one's.
- * The third action ends the turn either way, after collecting a trio if its
- * revealed value matches the first one's.
+ * Resolves the action that was just added to the current turn
+ *
+ * The second action ends the turn if its revealed value differs from the
+ * first one's. The third action ends the turn either way, after collecting a
+ * trio if its revealed value matches the first one's.
  *
  * @param game  The game to update
  * @return      true if a trio was formed, false otherwise

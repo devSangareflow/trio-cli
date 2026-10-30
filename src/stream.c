@@ -13,7 +13,7 @@
 // Constants
 // ---------
 
-// The maximum length of a line read on stdin
+// The maximum length of a line read on `stdin`
 #define MAX_LINE 50
 
 // Types
@@ -61,31 +61,31 @@ enum Section {
 struct ParsingState {
   // How many times each mandatory field was seen during parsing
   int seen_fields[FIELD_COUNT];
-  // Number of entries parsed in the players section
+  // The number of entries parsed in the players section
   int num_players_entries;
-  // Number of entries parsed in the trios section
+  // The number of entries parsed in the trios section
   int num_trios_entries;
-  // Number of entries parsed in the hands section
+  // The number of entries parsed in the hands section
   int num_hands_entries;
-  // Number of values parsed on the board line
+  // The number of values parsed on the board line
   int num_board_values;
-  // Number of values parsed on the board_state line
+  // The number of values parsed on the board_state line
   int num_board_state_values;
-  // Expected key at the position of the first wrong key in players section
+  // The expected key at the position of the first wrong key in players section
   char players_expected_key;
-  // First wrong key found in the players section (0 if none)
+  // The first wrong key found in the players section (0 if none)
   char players_wrong_key;
-  // Expected key at the position of the first wrong key in trios section
+  // The expected key at the position of the first wrong key in trios section
   char trios_expected_key;
-  // First wrong key found in the trios section (0 if none)
+  // The first wrong key found in the trios section (0 if none)
   char trios_wrong_key;
-  // Expected key at the position of the first wrong key in hands section
+  // The expected key at the position of the first wrong key in hands section
   char hands_expected_key;
-  // First wrong key found in the hands section (0 if none)
+  // The first wrong key found in the hands section (0 if none)
   char hands_wrong_key;
-  // Number of times 'lowest' appears per player in the known section
+  // The number of times 'lowest' appears per player in the known section
   int known_lowest_count[NUM_PLAYERS];
-  // Number of times 'highest' appears per player in the known section
+  // The number of times 'highest' appears per player in the known section
   int known_highest_count[NUM_PLAYERS];
 };
 
@@ -127,52 +127,52 @@ static void stream_init_parsing_state(struct ParsingState *parsing) {
 }
 
 /**
- * Parses a player line and stores the player's name in the game state
+ * Parses a player line and stores the player's name in the game
  *
- * @param state  The game state to update
- * @param line   The line to parse
- * @param n      The index of the player
+ * @param game  The game to update
+ * @param line  The line to parse
+ * @param n     The index of the player
  */
-static void stream_parse_player_line(struct Game *state, const char *line,
+static void stream_parse_player_line(struct Game *game, const char *line,
                                      int n) {
   const char *name = line + 5;
   int len = strlen(name);
   if (len > 0 && name[len - 1] == '\n') --len;
-  player_set_name(&state->players[n], name, len);
+  player_set_name(&game->players[n], name, len);
 }
 
 /**
- * Parses a current line and stores the current player index in the game state
+ * Parses a current line and stores the current player index in the game
  *
- * @param state  The game state to update
- * @param line   The line to parse
+ * @param game  The game to update
+ * @param line  The line to parse
  */
-static void stream_parse_current_line(struct Game *state, const char *line) {
-  game_set_current(state, line[9] - 'a');
+static void stream_parse_current_line(struct Game *game, const char *line) {
+  game_set_current(game, line[9] - 'a');
 }
 
 /**
- * Parses a turn action line and stores it in the game state
+ * Parses a turn action line and stores it in the game
  *
- * @param state  The game state to update
- * @param line   The line to parse
+ * @param game  The game to update
+ * @param line  The line to parse
  */
-static void stream_parse_turn_line(struct Game *state, char *line) {
-  if (state->turn.num_actions >= 2) return;
+static void stream_parse_turn_line(struct Game *game, char *line) {
+  if (game->turn.num_actions >= 2) return;
   char *action = line + 4;
   int len = strlen(action);
   if (len > 0 && action[len - 1] == '\n') action[len - 1] = '\0';
-  turn_add_action(&state->turn, action);
+  turn_add_action(&game->turn, action);
 }
 
 /**
- * Parses a trios line and stores the trio values in the game state
+ * Parses a trios line and stores the trio values in the game
  *
- * @param state  The game state to update
- * @param line   The line to parse
- * @param n      The index of the player
+ * @param game  The game to update
+ * @param line  The line to parse
+ * @param n     The index of the player
  */
-static void stream_parse_trios_line(struct Game *state, const char *line,
+static void stream_parse_trios_line(struct Game *game, const char *line,
                                     int n) {
   int trios[MAX_TRIOS];
   int num_trios = 0;
@@ -183,14 +183,15 @@ static void stream_parse_trios_line(struct Game *state, const char *line,
     while (*p == ' ') p++;
     while (*p >= '0' && *p <= '9') p++;
   }
-  player_set_trios(&state->players[n], trios, num_trios);
+  player_set_trios(&game->players[n], trios, num_trios);
 }
 
 /**
  * Returns true if a non-whitespace token remains in the text
  *
  * @param p  The remaining text to check
- * @return   true if a non-whitespace, non-newline character remains
+ * @return   true if a non-whitespace, non-newline character remains, false
+ *           otherwise
  */
 static bool stream_has_extra_token(const char *p) {
   p += strspn(p, " ");
@@ -238,14 +239,13 @@ static void stream_parse_board_state_line(struct StreamReader *reader,
 }
 
 /**
- * Parses a hand line and stores the card values in the game state
+ * Parses a hand line and stores the card values in the game
  *
- * @param state  The game state to update
- * @param line   The line to parse
- * @param n      The index of the player
+ * @param game  The game to update
+ * @param line  The line to parse
+ * @param n     The index of the player
  */
-static void stream_parse_hand_line(struct Game *state, const char *line,
-                                   int n) {
+static void stream_parse_hand_line(struct Game *game, const char *line, int n) {
   int hand[MAX_HAND_SIZE];
   int hand_size = 0;
   const char *p = line + 5;
@@ -255,7 +255,7 @@ static void stream_parse_hand_line(struct Game *state, const char *line,
     hand[hand_size++] = value;
     p += consumed;
   }
-  player_set_hand(&state->players[n], hand, hand_size);
+  player_set_hand(&game->players[n], hand, hand_size);
 }
 
 /**
@@ -263,7 +263,8 @@ static void stream_parse_hand_line(struct Game *state, const char *line,
  *
  * @param reader  The stream reader to update
  * @param line    The line to parse
- * @param n       The current player index
+ * @param n       The index of the current player (updated when a player
+ *                key is read)
  */
 static void stream_parse_known_line(struct StreamReader *reader,
                                     const char *line, int *n) {
@@ -362,7 +363,7 @@ static void stream_parse_section_line(struct StreamReader *reader,
 }
 
 /**
- * Processes a single line from stdin
+ * Processes a single line read from `stdin`
  *
  * @param reader   The stream reader to update
  * @param section  The current section (updated when a header is detected)
@@ -402,7 +403,7 @@ static void stream_process_line(struct StreamReader *reader,
 }
 
 /**
- * Reads a stream from stdin
+ * Reads a stream from `stdin`
  *
  * @param reader  The stream reader to populate
  * @effect        Reads a stream from `stdin`
@@ -543,9 +544,9 @@ void stream_read_trio(struct Game *game) {
 // -------
 
 /**
- * Prints the "players:" section, listing each player's key and name
+ * Prints the `players:` section, listing each player's key and name
  *
- * @param game  The game state to print from
+ * @param game  The game to print from
  * @effect      Writes the `players:` section to `stdout`
  */
 static void stream_print_players_section(const struct Game *game) {
@@ -555,9 +556,9 @@ static void stream_print_players_section(const struct Game *game) {
 }
 
 /**
- * Prints the "turn:" section, listing the actions taken so far this turn
+ * Prints the `turn:` section, listing the actions taken so far this turn
  *
- * @param game  The game state to print from
+ * @param game  The game to print from
  * @effect      Writes the `turn:` section to `stdout`
  */
 static void stream_print_turn_section(const struct Game *game) {
@@ -567,10 +568,10 @@ static void stream_print_turn_section(const struct Game *game) {
 }
 
 /**
- * Prints the "known:" section, listing each player's known lowest and
+ * Prints the `known:` section, listing each player's known lowest and
  * highest counts
  *
- * @param game  The game state to print from
+ * @param game  The game to print from
  * @effect      Writes the `known:` section to `stdout`
  */
 static void stream_print_known_section(const struct Game *game) {
@@ -583,9 +584,9 @@ static void stream_print_known_section(const struct Game *game) {
 }
 
 /**
- * Prints the "trios:" section, listing each player's collected trio values
+ * Prints the `trios:` section, listing each player's collected trio values
  *
- * @param game  The game state to print from
+ * @param game  The game to print from
  * @effect      Writes the `trios:` section to `stdout`
  */
 static void stream_print_trios_section(const struct Game *game) {
@@ -599,9 +600,9 @@ static void stream_print_trios_section(const struct Game *game) {
 }
 
 /**
- * Prints the "board:" line, listing the value of every card on the board
+ * Prints the `board:` line, listing the value of every card on the board
  *
- * @param board  The board state to print from
+ * @param board  The board to print from
  * @effect       Writes the `board:` line to `stdout`
  */
 static void stream_print_board_line(const struct Board *board) {
@@ -612,9 +613,9 @@ static void stream_print_board_line(const struct Board *board) {
 }
 
 /**
- * Prints the "hands:" section, listing the full hand of each player
+ * Prints the `hands:` section, listing the full hand of each player
  *
- * @param game  The game state to print from
+ * @param game  The game to print from
  * @effect      Writes the `hands:` section to `stdout`
  */
 static void stream_print_hands_section(const struct Game *game) {
@@ -642,10 +643,10 @@ void stream_print_trio(const struct Game *game) {
 }
 
 /**
- * Prints the "board:" line of a .trio.view stream: revealed cards show their
- * value, while hidden or taken positions show their state symbol ('?' or '_')
+ * Prints the `board:` line of a VIEW stream: known cards show their value,
+ * while hidden or taken positions show their state (`?` or `_`)
  *
- * @param board  The board state to print from
+ * @param board  The board to print from
  * @effect       Writes the `board:` line of a VIEW stream to `stdout`
  */
 static void stream_print_view_board_line(const struct Board *board) {
@@ -660,12 +661,12 @@ static void stream_print_view_board_line(const struct Board *board) {
 }
 
 /**
- * Prints a single player's hand line of a .trio.view stream: the full hand if
+ * Prints a single player's hand line of a VIEW stream: the full hand if
  * printed for its own owner, or only the publicly known lowest/highest cards
- * (with '?' for the hidden cards in between) otherwise
+ * (with `?` for the hidden cards in between) otherwise
  *
- * @param player    The player state to print from
- * @param key       The player's key ('a', 'b', or 'c')
+ * @param player    The player to print from
+ * @param key       The player's key (a, b or c)
  * @param is_owner  Whether the hand belongs to the player viewing the stream
  * @effect          Writes one player's hand line of a VIEW stream to `stdout`
  */
