@@ -67,8 +67,8 @@ void turn_add_reveal(struct Turn *turn, int p, bool is_lowest);
  */
 void turn_add_flip(struct Turn *turn, int pos);
 
-// Action format
-// -------------
+// Queries
+// -------
 
 /**
  * Returns true if an action follows one of the two formats of an action
@@ -110,9 +110,6 @@ int turn_reveal_player(const char *action);
  * @return        true for the lowest card, false for the highest one
  */
 bool turn_reveal_is_lowest(const char *action);
-
-// Queries
-// -------
 
 /**
  * Returns the number of actions preceding an action of a turn that are

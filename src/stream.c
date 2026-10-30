@@ -97,8 +97,8 @@ struct StreamReader {
   struct ParsingState parsing;
 };
 
-// Initialization
-// --------------
+// Parsing
+// -------
 
 /**
  * Initializes the parsing state to default values
@@ -125,9 +125,6 @@ static void stream_init_parsing_state(struct ParsingState *parsing) {
     parsing->known_highest_count[p] = 0;
   }
 }
-
-// Parsing
-// -------
 
 /**
  * Parses a player line and stores the player's name in the game state
@@ -421,6 +418,127 @@ static void stream_read(struct StreamReader *reader) {
   }
 }
 
+// Structure validation
+// --------------------
+
+/**
+ * Validates the structure of the known section
+ *
+ * @param parsing  The parsing state to validate
+ * @effect         Terminates the program via one of the `report_known_*`
+ *                 functions if the section is malformed; otherwise none
+ */
+static void stream_validate_known_structure(
+    const struct ParsingState *parsing) {
+  for (int p = 0; p < NUM_PLAYERS; p++) {
+    if (parsing->known_lowest_count[p] == 0)
+      report_known_missing_lowest(p);
+    else if (parsing->known_lowest_count[p] > 1)
+      report_known_duplicate_lowest(p);
+    if (parsing->known_highest_count[p] == 0)
+      report_known_missing_highest(p);
+    else if (parsing->known_highest_count[p] > 1)
+      report_known_duplicate_highest(p);
+  }
+}
+
+/**
+ * Validates that all mandatory fields are present and not duplicated
+ *
+ * @param parsing  The parsing state to validate
+ * @effect         Terminates the program via `report_missing_field` or
+ *                 `report_duplicate_field` if a field is missing or
+ *                 duplicated; otherwise none
+ */
+static void stream_validate_fields(const struct ParsingState *parsing) {
+  static const char *field_names[] = {
+    "players", "current", "turn", "board_state",
+    "known", "trios", "board", "hands"
+  };
+  static const char *field_types[] = {
+    "section", "key", "section", "key",
+    "section", "section", "key", "section"
+  };
+  for (int f = 0; f < FIELD_COUNT; f++) {
+    if (parsing->seen_fields[f] == 0)
+      report_missing_field(field_types[f], field_names[f]);
+    else if (parsing->seen_fields[f] > 1)
+      report_duplicate_field(field_types[f], field_names[f]);
+  }
+}
+
+/**
+ * Validates that section entries use the correct player keys
+ *
+ * @param parsing  The parsing state to validate
+ * @effect         Terminates the program via `report_wrong_section_key` if a
+ *                 section uses the wrong keys; otherwise none
+ */
+static void stream_validate_section_keys(const struct ParsingState *parsing) {
+  if (parsing->players_wrong_key)
+    report_wrong_section_key("players", parsing->players_expected_key,
+                             parsing->players_wrong_key);
+  if (parsing->trios_wrong_key)
+    report_wrong_section_key("trios", parsing->trios_expected_key,
+                             parsing->trios_wrong_key);
+  if (parsing->hands_wrong_key)
+    report_wrong_section_key("hands", parsing->hands_expected_key,
+                             parsing->hands_wrong_key);
+}
+
+/**
+ * Validates that all sections have the correct number of entries
+ *
+ * @param parsing  The parsing state to validate
+ * @effect         Terminates the program via `report_wrong_count` if an entry
+ *                 count is wrong; otherwise none
+ */
+static void stream_validate_entry_counts(const struct ParsingState *parsing) {
+  if (parsing->num_players_entries != NUM_PLAYERS)
+    report_wrong_count("players section", "entries", NUM_PLAYERS);
+  if (parsing->num_trios_entries != NUM_PLAYERS)
+    report_wrong_count("trios section", "entries", NUM_PLAYERS);
+  if (parsing->num_hands_entries != NUM_PLAYERS)
+    report_wrong_count("hands section", "entries", NUM_PLAYERS);
+  if (parsing->num_board_values != BOARD_SIZE)
+    report_wrong_count("board", "values", BOARD_SIZE);
+  if (parsing->num_board_state_values != BOARD_SIZE)
+    report_wrong_count("board_state", "values", BOARD_SIZE);
+}
+
+/**
+ * Validates the structure of a TRIO stream, then the consistency of
+ * the game it describes
+ *
+ * @param reader  The stream reader to validate
+ * @effect        Terminates the program (see the `stream_validate_*`
+ *                functions and `game_validate`) if the stream is invalid;
+ *                otherwise none
+ */
+static void stream_validate(const struct StreamReader *reader) {
+  stream_validate_fields(&reader->parsing);
+  stream_validate_entry_counts(&reader->parsing);
+  stream_validate_section_keys(&reader->parsing);
+  stream_validate_known_structure(&reader->parsing);
+  game_validate(reader->game);
+}
+
+// Reading
+// -------
+
+void stream_read_init(struct Game *game) {
+  struct StreamReader reader;
+  reader.game = game;
+  stream_read(&reader);
+}
+
+void stream_read_trio(struct Game *game) {
+  struct StreamReader reader;
+  reader.game = game;
+  stream_read(&reader);
+  stream_validate(&reader);
+}
+
 // Writing
 // -------
 
@@ -580,125 +698,4 @@ void stream_print_view(const struct Game *game, int viewer) {
   printf("hands:\n");
   for (int p = 0; p < NUM_PLAYERS; p++)
     stream_print_view_hand_line(&game->players[p], 'a' + p, p == viewer);
-}
-
-// Validation
-// ----------
-
-/**
- * Validates the structure of the known section
- *
- * @param parsing  The parsing state to validate
- * @effect         Terminates the program via one of the `report_known_*`
- *                 functions if the section is malformed; otherwise none
- */
-static void stream_validate_known_structure(
-    const struct ParsingState *parsing) {
-  for (int p = 0; p < NUM_PLAYERS; p++) {
-    if (parsing->known_lowest_count[p] == 0)
-      report_known_missing_lowest(p);
-    else if (parsing->known_lowest_count[p] > 1)
-      report_known_duplicate_lowest(p);
-    if (parsing->known_highest_count[p] == 0)
-      report_known_missing_highest(p);
-    else if (parsing->known_highest_count[p] > 1)
-      report_known_duplicate_highest(p);
-  }
-}
-
-/**
- * Validates that all mandatory fields are present and not duplicated
- *
- * @param parsing  The parsing state to validate
- * @effect         Terminates the program via `report_missing_field` or
- *                 `report_duplicate_field` if a field is missing or
- *                 duplicated; otherwise none
- */
-static void stream_validate_fields(const struct ParsingState *parsing) {
-  static const char *field_names[] = {
-    "players", "current", "turn", "board_state",
-    "known", "trios", "board", "hands"
-  };
-  static const char *field_types[] = {
-    "section", "key", "section", "key",
-    "section", "section", "key", "section"
-  };
-  for (int f = 0; f < FIELD_COUNT; f++) {
-    if (parsing->seen_fields[f] == 0)
-      report_missing_field(field_types[f], field_names[f]);
-    else if (parsing->seen_fields[f] > 1)
-      report_duplicate_field(field_types[f], field_names[f]);
-  }
-}
-
-/**
- * Validates that section entries use the correct player keys
- *
- * @param parsing  The parsing state to validate
- * @effect         Terminates the program via `report_wrong_section_key` if a
- *                 section uses the wrong keys; otherwise none
- */
-static void stream_validate_section_keys(const struct ParsingState *parsing) {
-  if (parsing->players_wrong_key)
-    report_wrong_section_key("players", parsing->players_expected_key,
-                             parsing->players_wrong_key);
-  if (parsing->trios_wrong_key)
-    report_wrong_section_key("trios", parsing->trios_expected_key,
-                             parsing->trios_wrong_key);
-  if (parsing->hands_wrong_key)
-    report_wrong_section_key("hands", parsing->hands_expected_key,
-                             parsing->hands_wrong_key);
-}
-
-/**
- * Validates that all sections have the correct number of entries
- *
- * @param parsing  The parsing state to validate
- * @effect         Terminates the program via `report_wrong_count` if an entry
- *                 count is wrong; otherwise none
- */
-static void stream_validate_entry_counts(const struct ParsingState *parsing) {
-  if (parsing->num_players_entries != NUM_PLAYERS)
-    report_wrong_count("players section", "entries", NUM_PLAYERS);
-  if (parsing->num_trios_entries != NUM_PLAYERS)
-    report_wrong_count("trios section", "entries", NUM_PLAYERS);
-  if (parsing->num_hands_entries != NUM_PLAYERS)
-    report_wrong_count("hands section", "entries", NUM_PLAYERS);
-  if (parsing->num_board_values != BOARD_SIZE)
-    report_wrong_count("board", "values", BOARD_SIZE);
-  if (parsing->num_board_state_values != BOARD_SIZE)
-    report_wrong_count("board_state", "values", BOARD_SIZE);
-}
-
-/**
- * Validates the structure of a TRIO stream, then the consistency of
- * the game it describes
- *
- * @param reader  The stream reader to validate
- * @effect        Terminates the program (see the `stream_validate_*`
- *                functions and `game_validate`) if the stream is invalid;
- *                otherwise none
- */
-static void stream_validate(const struct StreamReader *reader) {
-  stream_validate_fields(&reader->parsing);
-  stream_validate_entry_counts(&reader->parsing);
-  stream_validate_section_keys(&reader->parsing);
-  stream_validate_known_structure(&reader->parsing);
-  game_validate(reader->game);
-}
-
-// Reading
-// -------
-
-void stream_read_init(struct Game *game) {
-  struct StreamReader reader;
-  reader.game = game;
-  stream_read(&reader);
-}
-
-void stream_read_trio(struct Game *game) {
-  struct StreamReader reader;
-  reader.game = game;
-  stream_read(&reader);
-  stream_validate(&reader);
 }

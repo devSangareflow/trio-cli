@@ -98,6 +98,18 @@ Les conventions suivantes sont respectées dans tous les modules:
 - La *docstring* d'une fonction publique se trouve dans le fichier d'en-tête,
   au-dessus de son prototype. Celle d'une fonction `static` se trouve dans le
   fichier `.c`, au-dessus de sa définition.
+- Les déclarations sont regroupées en sections (`// Constants`, `// Types`,
+  etc.), qui apparaissent toujours dans l'ordre suivant, en omettant celles qui
+  sont inutiles: `Constants`, `Types`, `Initialization`, `Queries`, `Actions`,
+  `Reading`, `Writing` (ou `Printing`) et `Validation`. Le module `report`, qui
+  ne contient qu'une seule catégorie de fonctions, n'a pas de sections.
+- Dans un fichier `.c`, les fonctions publiques apparaissent dans le même ordre
+  que dans le fichier d'en-tête. Une fonction `static` est définie juste avant
+  la première fonction qui l'utilise, dans la même section. Lorsqu'un groupe
+  de fonctions `static` est utilisé par une section, il peut aussi former sa
+  propre section, placée juste avant (par exemple, les sections `Parsing` et
+  `Structure validation` du module `stream`, qui précèdent la section
+  `Reading`).
 - Les champs d'une structure peuvent être lus par n'importe quel module, mais
   ne sont modifiés que par les fonctions du module qui la définit (par exemple,
   le module `stream` utilise `player_set_hand` pour remplir la main d'un

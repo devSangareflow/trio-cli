@@ -1,4 +1,4 @@
-// Error reporting
+// Report
 //
 // Each function of this module writes a single error message, starting with
 // `error: `, to `stderr` and terminates the program with exit code 1.

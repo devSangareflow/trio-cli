@@ -28,8 +28,8 @@ void turn_add_flip(struct Turn *turn, int pos) {
   ++turn->num_actions;
 }
 
-// Action format
-// -------------
+// Queries
+// -------
 
 bool turn_is_valid_action(const char *action) {
   if ((action[0] >= 'a' && action[0] <= 'c') && action[1] == ' ') {
@@ -60,9 +60,6 @@ int turn_reveal_player(const char *action) {
 bool turn_reveal_is_lowest(const char *action) {
   return strcmp(action + 2, "lowest") == 0;
 }
-
-// Queries
-// -------
 
 /**
  * Returns true if two actions target the same player and direction (e.g.,
