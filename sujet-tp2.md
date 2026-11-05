@@ -7,7 +7,7 @@ professeur au [département d'informatique](http://info.uqam.ca/),
 à l'[Université du Québec à Montréal](https://uqam.ca/).
 
 Le travail doit être accompli de façon **individuelle**. Il doit être remis au
-plus tard le **dimanche 22 novembre 2026 à 23h59**. À partir de minuit, une
+plus tard le **dimanche 29 novembre 2026 à 23h59**. À partir de minuit, une
 pénalité de **2 points** par heure de retard sera appliquée.
 
 ## Objectifs pédagogiques
@@ -672,6 +672,6 @@ vos branches (`master`, `impossible-actions`, `unbounded-names`,
 `actions-subcommand` et `actions-type-option`) qui sera considéré pour la
 correction.
 
-Le travail doit être remis au plus tard le **dimanche 22 novembre 2026
+Le travail doit être remis au plus tard le **dimanche 29 novembre 2026
 à 23h59**. À partir de minuit, une pénalité de **2 points** par heure de
 retard sera appliquée.
