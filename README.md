@@ -186,7 +186,8 @@ nouveau flux TRIO sur la sortie standard.
 
 Au début d'un tour, le joueur courant effectue deux actions parmi:
 
-- `flip <1-9>`: retourner une carte cachée du plateau ;
+- `flip <1-9>`: retourner une carte du plateau qui n'a pas été collectée dans
+  un trio ;
 - `ask <a|b|c> <lowest|highest>`: demander à un *autre* joueur (un joueur ne
   peut pas se demander à lui-même) de révéler sa plus petite ou sa plus grande
   carte encore en main ;
@@ -291,8 +292,9 @@ d'erreur.
 Représente ce qu'un joueur en particulier peut voir de la partie: sa propre
 main est affichée en entier, alors que celles des autres joueurs n'affichent
 que les cartes publiquement connues (`known`), le reste étant masqué par des
-`?`. De même, seules les cartes du plateau qui ont été retournées (`K`) sont
-visibles ; les autres affichent leur symbole d'état:
+`?`. De même, seules les cartes du plateau qui ont déjà été retournées (`K`),
+dont la valeur est donc connue, sont affichées ; les autres affichent leur
+symbole d'état:
 
 ```yaml
 players:
@@ -358,9 +360,12 @@ Affiche le nom du joueur dont c'est le tour (par exemple `Alice`).
 
 Retourne la carte à la position indiquée du plateau (les positions sont
 numérotées de 1 à 9, de gauche à droite dans l'affichage de `board`) et
-écrit le flux TRIO mis à jour. La carte devient publiquement visible (`K`) et
-l'action `board <pos>` est ajoutée au tour. Il est une erreur de retourner une
-carte déjà collectée dans un trio (`_`). Si c'est la deuxième ou la troisième
+écrit le flux TRIO mis à jour. La valeur de la carte devient publiquement
+connue (`K`) et l'action `board <pos>` est ajoutée au tour. Il est une erreur
+de retourner une carte déjà collectée dans un trio (`_`). En revanche, une
+carte connue (`K`) peut être retournée à nouveau lors d'un tour ultérieur,
+puisque, comme dans le jeu réel, les cartes retournées sont remises face
+cachée à la fin de chaque tour. Si c'est la deuxième ou la troisième
 action du tour, elle est résolue comme décrit dans [Déroulement d'un
 tour](#déroulement-dun-tour).
 

@@ -188,7 +188,13 @@ violent cette règle:
 * Retourner une carte du plateau qui a déjà été retournée pendant le tour
   courant. Par exemple, dans le flux `examples/game01_after_flip_5.trio`,
   Alice vient de retourner la carte à la position 5, et pourtant la commande
-  `bin/trio flip 5 < examples/game01_after_flip_5.trio` est acceptée.
+  `bin/trio flip 5 < examples/game01_after_flip_5.trio` est acceptée. Notez
+  que cette restriction ne concerne que le tour courant: comme dans le jeu
+  réel, les cartes retournées sont remises face cachée à la fin de chaque
+  tour. L'état `K` de `board_state` indique seulement que la valeur d'une
+  carte est déjà connue, et non qu'elle est face visible. Il demeure donc
+  permis de retourner une carte `K` qui a été retournée lors d'un tour
+  précédent.
 * Demander à un joueur (`ask`) ou à soi-même (`show`) de révéler une carte
   alors que toutes les cartes de sa main ont déjà été révélées pendant le tour
   courant. Par exemple, si Bob n'a plus que 2 cartes en main et que les
