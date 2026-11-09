@@ -111,7 +111,7 @@ Dans un premier temps, vous devez accomplir les actions suivantes:
    *Maintainer* (pour la correction)
 5. Familiarisez-vous avec le contenu du dépôt, en étudiant chacun des fichiers
    présents (`id.md`, `README.md`, `sujet-tp1.md`, `sujet-tp2.md`, répertoires
-   `src`, `bats` et `examples`, `.gitlab-ci.yml`, etc.). Lisez en particulier
+   `src`, `bats`, `examples` et `doc`, `.gitlab-ci.yml`, etc.). Lisez en particulier
    la section « Structure du projet » du fichier `README.md`.
 6. Complétez le fichier `id.md` (identification et utilisation de l'IA
    générative, comme au travail pratique 1), directement sur la branche

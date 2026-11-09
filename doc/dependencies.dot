@@ -1,0 +1,40 @@
+// Dependencies between the modules of `trio`
+//
+// An arrow `A -> B` means that `A` includes the header of `B`.
+// To regenerate the image: dot -Tsvg doc/dependencies.dot -o doc/dependencies.svg
+
+digraph {
+    rankdir = BT;
+    node [shape=Mrecord, style=filled, fillcolor=bisque, fontname=courier];
+
+    report      [label="{report.h | report.c }"];
+    player      [label="{player.h | player.c }"];
+    board       [label="{board.h | board.c }"];
+    turn        [label="{turn.h | turn.c }"];
+    game        [label="{game.h | game.c }"];
+    stream      [label="{stream.h | stream.c }"];
+    subcommands [label="{subcommands.h | subcommands.c }"];
+
+    node [fillcolor=azure];
+    trio        [label="trio.c"];
+
+    game        -> report;
+    game        -> player;
+    game        -> board;
+    game        -> turn;
+
+    stream      -> report;
+    stream      -> player;
+    stream      -> board;
+    stream      -> turn;
+    stream      -> game;
+
+    subcommands -> report;
+    subcommands -> player;
+    subcommands -> board;
+    subcommands -> game;
+    subcommands -> stream;
+
+    trio        -> report;
+    trio        -> subcommands;
+}

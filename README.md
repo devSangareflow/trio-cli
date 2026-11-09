@@ -73,18 +73,17 @@ la bonne sous-commande et l'aide.
 
 Les dépendances entre les modules sont organisées en couches, sans dépendance
 circulaire: un module ne dépend que de modules situés plus haut dans le
-diagramme suivant.
+diagramme suivant, où une flèche `A → B` indique que `A` inclut le fichier
+d'en-tête de `B`:
 
-```
-report   player   board   turn
-   \        \       |      /
-    \        `---- game --'
-     \              |
-      `-------- stream
-                    |
-               subcommands
-                    |
-                  trio.c
+![Dépendances entre les modules](doc/dependencies.svg)
+
+Ce diagramme est généré avec [Graphviz](https://graphviz.org/) à partir du
+fichier `doc/dependencies.dot`. Si vous modifiez les dépendances entre les
+modules, mettez à jour ce fichier, puis régénérez l'image:
+
+```sh
+dot -Tsvg doc/dependencies.dot -o doc/dependencies.svg
 ```
 
 Les conventions suivantes sont respectées dans tous les modules:
