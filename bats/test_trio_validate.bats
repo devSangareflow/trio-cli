@@ -23,6 +23,18 @@ setup() {
   assert_output 'valid'
 }
 
+@test "trio validate < examples/game12.trio prints valid" {
+  run $TRIO validate < $EXAMPLES/game12.trio
+  assert_success
+  assert_output 'valid'
+}
+
+@test "trio validate < examples/game13.trio prints valid" {
+  run $TRIO validate < $EXAMPLES/game13.trio
+  assert_success
+  assert_output 'valid'
+}
+
 # Missing section
 # ---------------
 
