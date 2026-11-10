@@ -186,12 +186,19 @@ nouveau flux TRIO sur la sortie standard.
 Au début d'un tour, le joueur courant effectue deux actions parmi:
 
 - `flip <1-9>`: retourner une carte du plateau qui n'a pas été collectée dans
-  un trio ;
+  un trio et qui n'a pas déjà été retournée pendant le tour ;
 - `ask <a|b|c> <lowest|highest>`: demander à un *autre* joueur (un joueur ne
   peut pas se demander à lui-même) de révéler sa plus petite ou sa plus grande
   carte encore en main ;
 - `show <lowest|highest>`: révéler volontairement sa propre plus petite ou plus
   grande carte.
+
+Une carte révélée reste visible jusqu'à la fin du tour: il est donc impossible
+de la révéler une deuxième fois pendant ce même tour. Ainsi, un joueur n'a plus
+de carte à révéler lorsque le nombre d'actions `<joueur> lowest` ou `<joueur>
+highest` du tour courant est supérieur ou égal au nombre de cartes de sa main;
+on ne peut alors plus lui demander de carte (`ask`), et il ne peut plus en
+révéler lui-même (`show`).
 
 Si la valeur de la carte révélée par la deuxième action ne correspond pas
 à celle révélée par la première action, alors le tour se termine immédiatement
@@ -333,11 +340,14 @@ L'action `<joueur> <lowest|highest>` est ajoutée au tour et la carte révélée
 devient publiquement connue (le compteur de cartes connues du joueur interrogé
 augmente de 1). Si l'action complète un trio, les trois cartes sont plutôt
 retirées du jeu: les cartes du joueur qui faisaient partie du trio ne sont plus
-comptées comme connues. Un joueur ne peut pas s'interroger lui-même:
+comptées comme connues. Un joueur ne peut pas s'interroger lui-même, et on ne
+peut pas interroger un joueur qui n'a plus de carte à révéler pendant le tour
+(voir [Déroulement d'un tour](#déroulement-dun-tour)):
 
 ```sh
 trio ask b lowest < examples/game01.trio | trio turn   # Bob's lowest
 trio ask a lowest < examples/game01.trio               # error: player 'a' cannot ask themselves
+trio ask b lowest < examples/game13.trio               # error: player 'b' has no card left to reveal
 ```
 
 ### `board`
@@ -361,15 +371,17 @@ Retourne la carte à la position indiquée du plateau (les positions sont
 numérotées de 1 à 9, de gauche à droite dans l'affichage de `board`) et
 écrit le flux TRIO mis à jour. La valeur de la carte devient publiquement
 connue (`K`) et l'action `board <pos>` est ajoutée au tour. Il est une erreur
-de retourner une carte déjà collectée dans un trio (`_`). En revanche, une
-carte connue (`K`) peut être retournée à nouveau lors d'un tour ultérieur,
-puisque, comme dans le jeu réel, les cartes retournées sont remises face
-cachée à la fin de chaque tour. Si c'est la deuxième ou la troisième
+de retourner une carte déjà collectée dans un trio (`_`), ainsi qu'une carte
+déjà retournée pendant le tour courant, puisqu'elle est encore face visible.
+En revanche, une carte connue (`K`) peut être retournée à nouveau lors d'un
+tour ultérieur, puisque, comme dans le jeu réel, les cartes retournées sont
+remises face cachée à la fin de chaque tour. Si c'est la deuxième ou la troisième
 action du tour, elle est résolue comme décrit dans [Déroulement d'un
 tour](#déroulement-dun-tour).
 
 ```sh
 trio flip 3 < examples/game01.trio | trio board   # ? ? 11 ? ? ? ? ? ?
+trio flip 5 < examples/game01_after_flip_5.trio   # error: board position 5 was already flipped this turn
 ```
 
 ### `hand <a|b|c>`
@@ -429,10 +441,12 @@ Charlie: 0
 
 Équivalent de `ask`, mais pour le joueur courant: il révèle sa propre plus
 petite ou plus grande carte. Il n'est donc pas nécessaire (ni possible) de
-spécifier le joueur.
+spécifier le joueur. Comme pour `ask`, c'est une erreur si le joueur courant
+n'a plus de carte à révéler pendant le tour.
 
 ```sh
 trio show highest < examples/game01.trio | trio known   # Alice: highest card is 12
+trio show lowest < examples/game12.trio                 # error: player 'c' has no card left to reveal
 ```
 
 ### `trios`
