@@ -97,3 +97,11 @@ bool turn_has_flip(const struct Turn *turn, int pos) {
       return true;
   return false;
 }
+
+int turn_count_reveals(const struct Turn *turn, int p) {
+  int count = 0;
+  for (int a = 0; a < turn->num_actions; a++)
+    if (turn_reveal_player(turn->actions[a]) == p)
+      ++count;
+  return count;
+}
