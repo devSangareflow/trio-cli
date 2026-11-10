@@ -72,12 +72,29 @@ void game_set_current(struct Game *game, int p);
  */
 bool game_is_flipped_this_turn(const struct Game *game, int pos);
 
+/**
+ * Returns true if a player still has a card that was not revealed during the
+ * current turn
+ *
+ * A player has no card left to reveal when the number of actions of the
+ * current turn revealing one of their cards (`<p> lowest` or `<p> highest`)
+ * is greater than or equal to the number of cards in their hand.
+ *
+ * @param game  The game
+ * @param p     The index of the player (0=a, 1=b, 2=c)
+ * @return      true if the player has a card left to reveal, false otherwise
+ */
+bool game_has_card_to_reveal(const struct Game *game, int p);
+
 // Actions
 // -------
 
 /**
  * Reveals a player's lowest or highest card as an action of the current
  * turn, and resolves the action
+ *
+ * The player must have a card left to reveal (see
+ * `game_has_card_to_reveal`).
  *
  * @param game       The game to update
  * @param p          The index of the player whose card is revealed

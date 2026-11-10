@@ -199,3 +199,8 @@ void report_player_cannot_ask_self(char player) {
   fprintf(stderr, "error: player '%c' cannot ask themselves\n", player);
   exit(1);
 }
+
+void report_no_card_left_to_reveal(char player) {
+  fprintf(stderr, "error: player '%c' has no card left to reveal\n", player);
+  exit(1);
+}

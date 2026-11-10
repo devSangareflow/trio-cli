@@ -31,6 +31,10 @@ bool game_is_flipped_this_turn(const struct Game *game, int pos) {
   return turn_has_flip(&game->turn, pos);
 }
 
+bool game_has_card_to_reveal(const struct Game *game, int p) {
+  return turn_count_reveals(&game->turn, p) < game->players[p].hand_size;
+}
+
 // Actions
 // -------
 

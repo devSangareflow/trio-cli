@@ -99,6 +99,8 @@ void subcommands_run_ask(char key, const char *direction) {
   stream_read_trio(&game);
   if (key - 'a' == game.current)
     report_player_cannot_ask_self(key);
+  if (!game_has_card_to_reveal(&game, key - 'a'))
+    report_no_card_left_to_reveal(key);
   game_reveal_card(&game, key - 'a', strcmp(direction, "lowest") == 0);
   stream_print_trio(&game);
 }
@@ -117,6 +119,8 @@ void subcommands_run_flip(int pos) {
 void subcommands_run_show(const char *direction) {
   struct Game game;
   stream_read_trio(&game);
+  if (!game_has_card_to_reveal(&game, game.current))
+    report_no_card_left_to_reveal('a' + game.current);
   game_reveal_card(&game, game.current, strcmp(direction, "lowest") == 0);
   stream_print_trio(&game);
 }

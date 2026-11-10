@@ -339,4 +339,13 @@ void report_board_position_already_flipped(int pos);
  */
 void report_player_cannot_ask_self(char player);
 
+/**
+ * Reports a "no card left to reveal" error and exits
+ *
+ * @param player  The player key
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
+ */
+void report_no_card_left_to_reveal(char player);
+
 #endif

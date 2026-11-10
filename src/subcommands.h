@@ -118,7 +118,7 @@ void subcommands_run_winner(void);
  * @param direction  The direction to reveal (`lowest` or `highest`)
  * @effect           Reads a TRIO stream from `stdin` and writes the result to
  *                   `stdout`; terminates the program if the player asks
- *                   themselves
+ *                   themselves or has no card left to reveal
  */
 void subcommands_run_ask(char key, const char *direction);
 
@@ -137,7 +137,8 @@ void subcommands_run_flip(int pos);
  *
  * @param direction  The direction to reveal (`lowest` or `highest`)
  * @effect           Reads a TRIO stream from `stdin` and writes the result to
- *                   `stdout`
+ *                   `stdout`; terminates the program if the current player
+ *                   has no card left to reveal
  */
 void subcommands_run_show(const char *direction);
 
