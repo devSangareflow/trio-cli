@@ -189,6 +189,12 @@ void report_board_position_already_taken(int pos) {
   exit(1);
 }
 
+void report_board_position_already_flipped(int pos) {
+  fprintf(stderr, "error: board position %d was already flipped this turn\n",
+          pos);
+  exit(1);
+}
+
 void report_player_cannot_ask_self(char player) {
   fprintf(stderr, "error: player '%c' cannot ask themselves\n", player);
   exit(1);

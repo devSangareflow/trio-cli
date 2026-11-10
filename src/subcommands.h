@@ -127,7 +127,8 @@ void subcommands_run_ask(char key, const char *direction);
  *
  * @param pos  The 1-based board position to flip
  * @effect     Reads a TRIO stream from `stdin` and writes the result to
- *             `stdout`; terminates the program if the position is taken
+ *             `stdout`; terminates the program if the position is taken or
+ *             was already flipped during the current turn
  */
 void subcommands_run_flip(int pos);
 

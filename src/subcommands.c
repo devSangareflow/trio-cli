@@ -108,6 +108,8 @@ void subcommands_run_flip(int pos) {
   stream_read_trio(&game);
   if (board_is_taken(&game.board, pos))
     report_board_position_already_taken(pos);
+  if (game_is_flipped_this_turn(&game, pos))
+    report_board_position_already_flipped(pos);
   game_flip_card(&game, pos);
   stream_print_trio(&game);
 }

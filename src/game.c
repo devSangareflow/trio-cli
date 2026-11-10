@@ -24,6 +24,13 @@ void game_set_current(struct Game *game, int p) {
   game->current = p;
 }
 
+// Queries
+// -------
+
+bool game_is_flipped_this_turn(const struct Game *game, int pos) {
+  return turn_has_flip(&game->turn, pos);
+}
+
 // Actions
 // -------
 

@@ -322,6 +322,15 @@ void report_invalid_board_position(const char *pos);
 void report_board_position_already_taken(int pos);
 
 /**
+ * Reports a "board position already flipped this turn" error and exits
+ *
+ * @param pos  The 1-based board position
+ * @effect     Writes an error message to `stderr` and terminates the program
+ *             with exit code 1
+ */
+void report_board_position_already_flipped(int pos);
+
+/**
  * Reports a "player cannot ask themselves" error and exits
  *
  * @param player  The player key

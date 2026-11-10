@@ -53,6 +53,25 @@ void game_init(struct Game *game);
  */
 void game_set_current(struct Game *game, int p);
 
+// Queries
+// -------
+
+/**
+ * Returns true if the card at a position of the board was already flipped
+ * during the current turn, in which case it cannot be flipped again before
+ * the end of the turn
+ *
+ * Unlike a taken position (see `board_is_taken`), this restriction only
+ * applies to the current turn: a card flipped during a previous turn can be
+ * flipped again.
+ *
+ * @param game  The game
+ * @param pos   The 1-based position of the card
+ * @return      true if the card was already flipped this turn, false
+ *              otherwise
+ */
+bool game_is_flipped_this_turn(const struct Game *game, int pos);
+
 // Actions
 // -------
 
@@ -70,7 +89,8 @@ void game_reveal_card(struct Game *game, int p, bool is_lowest);
  * Flips a card of the board as an action of the current turn, and resolves
  * the action
  *
- * The position must not be taken (see `board_is_taken`).
+ * The position must not be taken (see `board_is_taken`) nor already flipped
+ * during the current turn (see `game_is_flipped_this_turn`).
  *
  * @param game  The game to update
  * @param pos   The 1-based position of the card to flip
