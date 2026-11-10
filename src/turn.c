@@ -89,3 +89,11 @@ int turn_count(const struct Turn *turn, int index) {
       ++count;
   return count;
 }
+
+bool turn_has_flip(const struct Turn *turn, int pos) {
+  for (int a = 0; a < turn->num_actions; a++)
+    if (turn_is_flip(turn->actions[a])
+        && turn_flip_position(turn->actions[a]) == pos)
+      return true;
+  return false;
+}

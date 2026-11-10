@@ -135,4 +135,15 @@ int turn_rank(const struct Turn *turn, int index);
  */
 int turn_count(const struct Turn *turn, int index);
 
+/**
+ * Returns true if a card of the board at a given position was flipped by one
+ * of the actions of a turn
+ *
+ * @param turn  The turn
+ * @param pos   The 1-based position of the card
+ * @return      true if an action of the form `board <pos>` was taken during
+ *              the turn, false otherwise
+ */
+bool turn_has_flip(const struct Turn *turn, int pos);
+
 #endif
