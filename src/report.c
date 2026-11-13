@@ -193,3 +193,8 @@ void report_player_cannot_ask_self(char player) {
   fprintf(stderr, "error: player '%c' cannot ask themselves\n", player);
   exit(1);
 }
+
+void report_out_of_memory(void) {
+  fprintf(stderr, "error: out of memory\n");
+  exit(2);
+}

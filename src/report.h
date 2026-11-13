@@ -1,7 +1,8 @@
 // Report
 //
 // Each function of this module writes a single error message, starting with
-// `error: `, to `stderr` and terminates the program with exit code 1.
+// `error: `, to `stderr` and terminates the program with exit code 1, except
+// for `report_out_of_memory`, which uses exit code 2.
 
 #ifndef REPORT_H
 #define REPORT_H
@@ -329,5 +330,13 @@ void report_board_position_already_taken(int pos);
  *                program with exit code 1
  */
 void report_player_cannot_ask_self(char player);
+
+/**
+ * Reports an "out of memory" error and exits
+ *
+ * @effect  Writes an error message to `stderr` and terminates the program with
+ *          exit code 2
+ */
+void report_out_of_memory(void);
 
 #endif
