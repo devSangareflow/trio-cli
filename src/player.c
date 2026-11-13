@@ -2,22 +2,33 @@
 
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // Initialization
 // --------------
 
 void player_init(struct Player *player) {
+  player->name = NULL;
   player->num_trios = 0;
   player->hand_size = 0;
   player->known_lowest = 0;
   player->known_highest = 0;
 }
 
-void player_set_name(struct Player *player, const char *name, int length) {
-  length = length < MAX_PLAYER_NAME ? length : MAX_PLAYER_NAME;
-  strncpy(player->name, name, length);
-  player->name[length] = '\0';
+void player_free(struct Player *player) {
+  free(player->name);
+  player->name = NULL;
+}
+
+bool player_set_name(struct Player *player, const char *name, int length) {
+  char *copy = malloc(length + 1);
+  if (copy == NULL) return false;
+  memcpy(copy, name, length);
+  copy[length] = '\0';
+  free(player->name);
+  player->name = copy;
+  return true;
 }
 
 void player_set_trios(struct Player *player, const int *trios, int num_trios) {

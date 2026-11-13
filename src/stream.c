@@ -132,13 +132,16 @@ static void stream_init_parsing_state(struct ParsingState *parsing) {
  * @param game  The game to update
  * @param line  The line to parse
  * @param n     The index of the player
+ * @effect      Terminates the program via `report_out_of_memory` if the name
+ *              cannot be allocated; otherwise none
  */
 static void stream_parse_player_line(struct Game *game, const char *line,
                                      int n) {
   const char *name = line + 5;
   int len = strlen(name);
   if (len > 0 && name[len - 1] == '\n') --len;
-  player_set_name(&game->players[n], name, len);
+  if (!player_set_name(&game->players[n], name, len))
+    report_out_of_memory();
 }
 
 /**

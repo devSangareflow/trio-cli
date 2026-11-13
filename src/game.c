@@ -20,6 +20,11 @@ void game_init(struct Game *game) {
     player_init(&game->players[p]);
 }
 
+void game_free(struct Game *game) {
+  for (int p = 0; p < NUM_PLAYERS; p++)
+    player_free(&game->players[p]);
+}
+
 void game_set_current(struct Game *game, int p) {
   game->current = p;
 }
@@ -145,15 +150,15 @@ void game_print_winner(const struct Game *game) {
 // ----------
 
 /**
- * Validates that all player names are non-empty
+ * Validates that all player names are set and non-empty
  *
  * @param game  The game to validate
  * @effect      Terminates the program via `report_empty_player_name` if a name
- *              is empty; otherwise none
+ *              is missing or empty; otherwise none
  */
 static void game_validate_names_not_empty(const struct Game *game) {
   for (int p = 0; p < NUM_PLAYERS; p++)
-    if (game->players[p].name[0] == '\0')
+    if (game->players[p].name == NULL || game->players[p].name[0] == '\0')
       report_empty_player_name(p);
 }
 
