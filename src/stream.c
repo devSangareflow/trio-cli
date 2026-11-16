@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "board.h"
@@ -13,8 +14,9 @@
 // Constants
 // ---------
 
-// The maximum length of a line read on `stdin`
-#define MAX_LINE 50
+// The initial capacity of the buffer in which a line is read on `stdin`
+// (lines may be longer: the buffer is then enlarged as needed)
+#define INITIAL_LINE_CAPACITY 50
 
 // Types
 // -----
@@ -406,20 +408,57 @@ static void stream_process_line(struct StreamReader *reader,
 }
 
 /**
+ * Reads a line of arbitrary length from `stdin`, including its terminating
+ * newline character, if any, into a dynamically allocated buffer
+ *
+ * The buffer is enlarged as needed, by doubling its capacity, so that it can
+ * hold the whole line.
+ *
+ * @param line      The buffer (NULL if not allocated yet), possibly
+ *                  reallocated
+ * @param capacity  The capacity of the buffer, updated when it is enlarged
+ * @return          true if a line was read, false if the end of the stream
+ *                  was reached
+ * @effect          Reads characters from `stdin`; terminates the program via
+ *                  `report_out_of_memory` if the buffer cannot be enlarged
+ */
+static bool stream_read_line(char **line, size_t *capacity) {
+  size_t length = 0;
+  int c;
+  while ((c = getchar()) != EOF) {
+    if (length + 2 > *capacity) {
+      size_t new_capacity =
+          *capacity == 0 ? INITIAL_LINE_CAPACITY : 2 * *capacity;
+      char *new_line = realloc(*line, new_capacity);
+      if (new_line == NULL) report_out_of_memory();
+      *line = new_line;
+      *capacity = new_capacity;
+    }
+    (*line)[length++] = c;
+    if (c == '\n') break;
+  }
+  if (length == 0) return false;
+  (*line)[length] = '\0';
+  return true;
+}
+
+/**
  * Reads a stream from `stdin`
  *
  * @param reader  The stream reader to populate
- * @effect        Reads a stream from `stdin`
+ * @effect        Reads a stream from `stdin`; terminates the program via
+ *                `report_out_of_memory` if memory cannot be allocated
  */
 static void stream_read(struct StreamReader *reader) {
-  char line[MAX_LINE];
+  char *line = NULL;
+  size_t capacity = 0;
   enum Section section = SECTION_NONE;
   int n = 0;
   game_init(reader->game);
   stream_init_parsing_state(&reader->parsing);
-  while (fgets(line, sizeof(line), stdin)) {
+  while (stream_read_line(&line, &capacity))
     stream_process_line(reader, &section, line, &n);
-  }
+  free(line);
 }
 
 // Structure validation
