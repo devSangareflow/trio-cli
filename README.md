@@ -49,6 +49,25 @@ make test
 (`make test-ci` produit une sortie plus compacte, utilisée par l'intégration
 continue.)
 
+Le test qui simule un manque de mémoire limite la mémoire virtuelle avec
+`ulimit -v`, qui n'est appliqué que sous Linux: il est donc ignoré (*skipped*)
+sur les autres systèmes, comme macOS.
+
+### Gestion de la mémoire
+
+Toute la mémoire allouée dynamiquement (le nom des joueurs et le tampon de
+lecture des lignes) est libérée avant la fin normale du programme. On peut le
+vérifier avec [Valgrind](https://valgrind.org/), par exemple:
+
+```sh
+valgrind --leak-check=full bin/trio players < examples/long_names.trio
+```
+
+qui doit afficher `All heap blocks were freed -- no leaks are possible`.
+Lorsque le programme se termine sur une erreur, de la mémoire peut encore être
+accessible (*still reachable*) au moment de l'appel à `exit`, mais aucun bloc
+n'est perdu (*definitely lost* ou *indirectly lost*).
+
 ## Structure du projet
 
 Le code source, dans le répertoire `src`, est découpé en *modules*. Chaque
@@ -60,11 +79,11 @@ manipulent:
 | Module        | Type             | Responsabilité                                                                                                    |
 | ------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `report`      |                  | Signalement des erreurs: chaque fonction affiche un message sur `stderr` et termine le programme                  |
-| `player`      | `struct Player`  | Un joueur: nom, main, trios collectés et cartes connues                                                           |
+| `player`      | `struct Player`  | Un joueur: nom (alloué dynamiquement), main, trios collectés et cartes connues                                    |
 | `board`       | `struct Board`   | Le plateau: valeur et état (caché, connu ou collecté) de chacune des 9 positions                                  |
 | `turn`        | `struct Turn`    | Les actions effectuées pendant le tour courant et leur format texte (`b lowest`, `board 5`)                       |
 | `game`        | `struct Game`    | Une partie: joueurs, joueur courant, plateau et tour; règles du jeu et validation de la cohérence d'une partie     |
-| `stream`      |                  | Lecture et écriture des flux INIT, TRIO et VIEW; validation de la structure d'un flux TRIO                        |
+| `stream`      |                  | Lecture (lignes de toute longueur) et écriture des flux INIT, TRIO et VIEW; validation des flux TRIO              |
 | `subcommands` |                  | Exécution de chacune des sous-commandes                                                                           |
 
 Le fichier `trio.c`, qui n'a pas de fichier d'en-tête, contient la fonction
@@ -116,6 +135,12 @@ Les conventions suivantes sont respectées dans tous les modules:
 - Les modules `player`, `board` et `turn` ne signalent aucune erreur: ils
   offrent des fonctions de requête (par exemple `player_is_hand_sorted`), et ce
   sont les modules `game` et `stream` qui signalent les incohérences trouvées.
+  De même, lorsqu'une allocation échoue dans le module `player`, la fonction
+  concernée l'indique à l'appelant (par exemple, `player_set_name` retourne
+  `false`), qui signale alors l'erreur avec `report_out_of_memory`.
+- Les ressources allouées dynamiquement sont libérées par une fonction
+  `<module>_free` (`player_free`, `game_free`): chaque sous-commande libère la
+  partie qu'elle a lue avant de se terminer.
 
 ## Fonctionnement général
 
@@ -209,7 +234,9 @@ contient de nombreux exemples de chacun.
 
 Décrit la configuration initiale d'une partie: les joueurs, le joueur de
 départ, l'ordre (caché) des cartes du plateau et la main de chaque joueur
-(triée en ordre croissant):
+(triée en ordre croissant). Les noms des joueurs peuvent être de longueur
+arbitraire (voir par exemple `examples/long_names.init`), mais ne doivent être
+ni vides, ni identiques:
 
 ```yaml
 players:
@@ -323,7 +350,9 @@ l'ordre où ils apparaissent dans le flux, soit Alice, Bob et Charlie dans les
 fichiers d'`examples/`). Toutes les sous-commandes lisent leur flux sur l'entrée
 standard. Si les arguments sont invalides ou si le flux est incohérent, un
 message `error: ...` est écrit sur la sortie d'erreur et le programme se
-termine avec le code 1.
+termine avec le code 1. Si la mémoire vient à manquer (échec d'une allocation
+dynamique), le message `error: out of memory` est écrit sur la sortie d'erreur
+et le programme se termine avec le code 2.
 
 ### `ask <a|b|c> <lowest|highest>`
 
@@ -408,10 +437,15 @@ Charlie: lowest cards are 3 4, highest card is 11
 ### `players`
 
 Affiche le nom des trois joueurs, un par ligne, dans l'ordre `a`, `b`, `c`.
+Les noms sont affichés au complet, peu importe leur longueur:
+
+```sh
+trio players < examples/long_names.trio
+```
 
 ```
 Alice
-Bob
+Maximilienne-Gabrielle de La Rochefoucauld-Montmorency
 Charlie
 ```
 
