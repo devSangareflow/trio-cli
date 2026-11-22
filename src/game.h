@@ -86,6 +86,37 @@ bool game_is_flipped_this_turn(const struct Game *game, int pos);
  */
 bool game_has_card_to_reveal(const struct Game *game, int p);
 
+/**
+ * Returns true if the current player can flip the card at a position of the
+ * board, that is, if it is not taken (see `board_is_taken`) and was not
+ * already flipped during the current turn (see `game_is_flipped_this_turn`)
+ *
+ * @param game  The game
+ * @param pos   The 1-based position of the card
+ * @return      true if the card can be flipped, false otherwise
+ */
+bool game_can_flip(const struct Game *game, int pos);
+
+/**
+ * Returns true if the current player can ask a player to reveal a card, that
+ * is, if the player is not the current player and has a card left to reveal
+ * (see `game_has_card_to_reveal`)
+ *
+ * @param game  The game
+ * @param p     The index of the player to ask (0=a, 1=b, 2=c)
+ * @return      true if the player can be asked, false otherwise
+ */
+bool game_can_ask(const struct Game *game, int p);
+
+/**
+ * Returns true if the current player can reveal one of their own cards, that
+ * is, if they have a card left to reveal (see `game_has_card_to_reveal`)
+ *
+ * @param game  The game
+ * @return      true if the current player can show a card, false otherwise
+ */
+bool game_can_show(const struct Game *game);
+
 // Actions
 // -------
 
@@ -116,6 +147,21 @@ void game_flip_card(struct Game *game, int pos);
 
 // Printing
 // --------
+
+/**
+ * Prints the actions that the current player can take, one per line, in the
+ * syntax of the corresponding subcommands
+ *
+ * The `flip` actions are printed first, by increasing position, then the
+ * `ask` actions, by player (`a`, `b`, `c`) and then by direction (`lowest`
+ * before `highest`), and finally the `show` actions (`lowest` before
+ * `highest`). An action is printed only if it is possible (see
+ * `game_can_flip`, `game_can_ask` and `game_can_show`).
+ *
+ * @param game  The game to print
+ * @effect      Writes the possible actions of the current player to `stdout`
+ */
+void game_print_actions(const struct Game *game);
 
 /**
  * Prints the actions taken in the current turn

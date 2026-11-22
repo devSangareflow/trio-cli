@@ -35,6 +35,19 @@ bool game_has_card_to_reveal(const struct Game *game, int p) {
   return turn_count_reveals(&game->turn, p) < game->players[p].hand_size;
 }
 
+bool game_can_flip(const struct Game *game, int pos) {
+  return !board_is_taken(&game->board, pos)
+      && !game_is_flipped_this_turn(game, pos);
+}
+
+bool game_can_ask(const struct Game *game, int p) {
+  return p != game->current && game_has_card_to_reveal(game, p);
+}
+
+bool game_can_show(const struct Game *game) {
+  return game_has_card_to_reveal(game, game->current);
+}
+
 // Actions
 // -------
 
@@ -125,6 +138,22 @@ void game_flip_card(struct Game *game, int pos) {
 
 // Printing
 // --------
+
+void game_print_actions(const struct Game *game) {
+  for (int pos = 1; pos <= BOARD_SIZE; pos++)
+    if (game_can_flip(game, pos))
+      printf("flip %d\n", pos);
+  for (int p = 0; p < NUM_PLAYERS; p++) {
+    if (game_can_ask(game, p)) {
+      printf("ask %c lowest\n", 'a' + p);
+      printf("ask %c highest\n", 'a' + p);
+    }
+  }
+  if (game_can_show(game)) {
+    printf("show lowest\n");
+    printf("show highest\n");
+  }
+}
 
 void game_print_turn(const struct Game *game) {
   if (game->turn.num_actions == 0) {
