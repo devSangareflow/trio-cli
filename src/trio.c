@@ -20,6 +20,7 @@ static void print_help(void) {
   printf("If no subcommand is provided, this help is printed.\n");
   printf("\n");
   printf("Subcommands:\n");
+  printf("  actions      print the possible actions of the current player\n");
   printf("  ask <a|b|c> <lowest|highest>  ask a player to reveal a card\n");
   printf("  board        print the board\n");
   printf("  current      print the current player\n");
@@ -117,6 +118,8 @@ static void dispatch(int argc, char *argv[]) {
     subcommands_run_winner();
   } else if (strcmp(argv[1], "known") == 0) {
     subcommands_run_known();
+  } else if (strcmp(argv[1], "actions") == 0) {
+    subcommands_run_actions();
   } else if (strcmp(argv[1], "ask") == 0) {
     subcommands_run_ask(argv[2][0], argv[3]);
   } else if (strcmp(argv[1], "show") == 0) {

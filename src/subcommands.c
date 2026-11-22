@@ -21,6 +21,12 @@ void subcommands_run_init(void) {
 // Queries
 // -------
 
+void subcommands_run_actions(void) {
+  struct Game game;
+  stream_read_trio(&game);
+  game_print_actions(&game);
+}
+
 void subcommands_run_board(void) {
   struct Game game;
   stream_read_trio(&game);

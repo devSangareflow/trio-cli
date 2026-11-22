@@ -21,6 +21,14 @@ void subcommands_run_init(void);
 // -------
 
 /**
+ * Runs the actions subcommand
+ *
+ * @effect  Reads a TRIO stream from `stdin` and writes the actions that the
+ *          current player can take to `stdout`, one per line
+ */
+void subcommands_run_actions(void);
+
+/**
  * Runs the board subcommand
  *
  * @effect  Reads a TRIO stream from `stdin` and writes the board to `stdout`
