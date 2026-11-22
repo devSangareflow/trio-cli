@@ -158,6 +158,7 @@ information sur la sortie standard.
 
 | Sous-commande    | Description                                                 |
 | ---------------- | ----------------------------------------------------------- |
+| `actions`        | Afficher les actions possibles du joueur courant            |
 | `board`          | Afficher les valeurs des cartes du plateau                  |
 | `current`        | Afficher le nom du joueur courant                           |
 | `hand <a\|b\|c>` | Afficher la main d'un joueur                                |
@@ -199,6 +200,9 @@ de carte à révéler lorsque le nombre d'actions `<joueur> lowest` ou `<joueur>
 highest` du tour courant est supérieur ou égal au nombre de cartes de sa main;
 on ne peut alors plus lui demander de carte (`ask`), et il ne peut plus en
 révéler lui-même (`show`).
+
+La sous-commande `actions` permet d'obtenir la liste de toutes les actions que
+le joueur courant peut effectuer, compte tenu de ces règles.
 
 Si la valeur de la carte révélée par la deuxième action ne correspond pas
 à celle révélée par la première action, alors le tour se termine immédiatement
@@ -331,6 +335,50 @@ fichiers d'`examples/`). Toutes les sous-commandes lisent leur flux sur l'entré
 standard. Si les arguments sont invalides ou si le flux est incohérent, un
 message `error: ...` est écrit sur la sortie d'erreur et le programme se
 termine avec le code 1.
+
+### `actions`
+
+Affiche toutes les actions que le joueur courant peut effectuer, une par
+ligne, dans la syntaxe des sous-commandes correspondantes. Une action est
+possible si elle n'entraîne aucune erreur (voir [Déroulement d'un
+tour](#déroulement-dun-tour)):
+
+- `flip <1-9>`, si la carte n'a pas été collectée dans un trio et n'a pas déjà
+  été retournée pendant le tour courant ;
+- `ask <a|b|c> <lowest|highest>`, si le joueur interrogé n'est pas le joueur
+  courant et qu'il lui reste au moins une carte à révéler ;
+- `show <lowest|highest>`, s'il reste au joueur courant au moins une carte
+  à révéler.
+
+Les actions sont affichées dans l'ordre suivant: d'abord les `flip`, par
+position croissante, puis les `ask`, par joueur (`a`, `b`, `c`) puis par
+direction (`lowest` avant `highest`), et finalement les `show` (`lowest` avant
+`highest`). Par exemple, dans `examples/game02.trio`, c'est au tour de Charlie
+(`c`), la carte à la position 3 a été collectée et Alice a déjà révélé sa plus
+petite carte pendant le tour:
+
+```sh
+trio actions < examples/game02.trio
+```
+
+```
+flip 1
+flip 2
+flip 4
+flip 5
+flip 6
+flip 7
+flip 8
+flip 9
+ask a lowest
+ask a highest
+ask b lowest
+ask b highest
+show lowest
+show highest
+```
+
+Cette sous-commande ne prend aucun argument.
 
 ### `ask <a|b|c> <lowest|highest>`
 
@@ -509,6 +557,7 @@ quelques actions en redirigeant chaque sortie vers l'entrée suivante:
 
 ```sh
 trio init < examples/game01.init | trio ask b lowest | trio flip 3 > partie.trio
+trio actions < partie.trio
 trio score < partie.trio
 trio winner < partie.trio
 ```
