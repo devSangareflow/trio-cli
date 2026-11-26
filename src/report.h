@@ -41,6 +41,34 @@ void report_invalid_player_key(const char *key);
 void report_unknown_subcommand(const char *cmd);
 
 /**
+ * Reports a "missing value for option" error and exits
+ *
+ * @param option  The name of the option, without dashes (e.g. `type`)
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
+ */
+void report_missing_option_value(const char *option);
+
+/**
+ * Reports an "invalid action type" error and exits
+ *
+ * @param type    The invalid action type (not necessarily null-terminated)
+ * @param length  The number of characters of the invalid action type
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
+ */
+void report_invalid_action_type(const char *type, int length);
+
+/**
+ * Reports an "unknown option" error and exits
+ *
+ * @param option  The unknown option, as provided (including its dashes)
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
+ */
+void report_unknown_option(const char *option);
+
+/**
  * Reports a "missing field" error and exits
  *
  * @param type  The field type (`key` or `section`)

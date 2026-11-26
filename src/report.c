@@ -23,6 +23,21 @@ void report_unknown_subcommand(const char *cmd) {
   exit(1);
 }
 
+void report_missing_option_value(const char *option) {
+  fprintf(stderr, "error: missing value for option '%s'\n", option);
+  exit(1);
+}
+
+void report_invalid_action_type(const char *type, int length) {
+  fprintf(stderr, "error: invalid action type '%.*s'\n", length, type);
+  exit(1);
+}
+
+void report_unknown_option(const char *option) {
+  fprintf(stderr, "error: unknown option '%s'\n", option);
+  exit(1);
+}
+
 void report_missing_field(const char *type, const char *name) {
   fprintf(stderr, "error: missing %s '%s'\n", type, name);
   exit(1);
