@@ -21,10 +21,10 @@ void subcommands_run_init(void) {
 // Queries
 // -------
 
-void subcommands_run_actions(void) {
+void subcommands_run_actions(int types) {
   struct Game game;
   stream_read_trio(&game);
-  game_print_actions(&game);
+  game_print_actions(&game, types);
 }
 
 void subcommands_run_board(void) {

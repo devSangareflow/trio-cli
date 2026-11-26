@@ -23,10 +23,13 @@ void subcommands_run_init(void);
 /**
  * Runs the actions subcommand
  *
- * @effect  Reads a TRIO stream from `stdin` and writes the actions that the
- *          current player can take to `stdout`, one per line
+ * @param types  The types of actions to print, as a combination of the
+ *               `ACTION_*` flags (see `game_print_actions`)
+ * @effect       Reads a TRIO stream from `stdin` and writes the actions of
+ *               the given types that the current player can take to
+ *               `stdout`, one per line
  */
-void subcommands_run_actions(void);
+void subcommands_run_actions(int types);
 
 /**
  * Runs the board subcommand

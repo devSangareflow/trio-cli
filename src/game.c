@@ -139,17 +139,21 @@ void game_flip_card(struct Game *game, int pos) {
 // Printing
 // --------
 
-void game_print_actions(const struct Game *game) {
-  for (int pos = 1; pos <= BOARD_SIZE; pos++)
-    if (game_can_flip(game, pos))
-      printf("flip %d\n", pos);
-  for (int p = 0; p < NUM_PLAYERS; p++) {
-    if (game_can_ask(game, p)) {
-      printf("ask %c lowest\n", 'a' + p);
-      printf("ask %c highest\n", 'a' + p);
+void game_print_actions(const struct Game *game, int types) {
+  if (types & ACTION_FLIP) {
+    for (int pos = 1; pos <= BOARD_SIZE; pos++)
+      if (game_can_flip(game, pos))
+        printf("flip %d\n", pos);
+  }
+  if (types & ACTION_ASK) {
+    for (int p = 0; p < NUM_PLAYERS; p++) {
+      if (game_can_ask(game, p)) {
+        printf("ask %c lowest\n", 'a' + p);
+        printf("ask %c highest\n", 'a' + p);
+      }
     }
   }
-  if (game_can_show(game)) {
+  if ((types & ACTION_SHOW) && game_can_show(game)) {
     printf("show lowest\n");
     printf("show highest\n");
   }

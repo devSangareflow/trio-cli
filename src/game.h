@@ -18,6 +18,14 @@
 
 // The number of players
 #define NUM_PLAYERS 3
+// The flag selecting the `flip` actions (see `game_print_actions`)
+#define ACTION_FLIP 0x1
+// The flag selecting the `ask` actions (see `game_print_actions`)
+#define ACTION_ASK 0x2
+// The flag selecting the `show` actions (see `game_print_actions`)
+#define ACTION_SHOW 0x4
+// The flags selecting all types of actions
+#define ACTION_ALL (ACTION_FLIP | ACTION_ASK | ACTION_SHOW)
 
 // Types
 // -----
@@ -149,19 +157,23 @@ void game_flip_card(struct Game *game, int pos);
 // --------
 
 /**
- * Prints the actions that the current player can take, one per line, in the
- * syntax of the corresponding subcommands
+ * Prints the actions of the given types that the current player can take,
+ * one per line, in the syntax of the corresponding subcommands
  *
  * The `flip` actions are printed first, by increasing position, then the
  * `ask` actions, by player (`a`, `b`, `c`) and then by direction (`lowest`
  * before `highest`), and finally the `show` actions (`lowest` before
- * `highest`). An action is printed only if it is possible (see
- * `game_can_flip`, `game_can_ask` and `game_can_show`).
+ * `highest`). An action is printed only if its type is selected and if it is
+ * possible (see `game_can_flip`, `game_can_ask` and `game_can_show`).
  *
- * @param game  The game to print
- * @effect      Writes the possible actions of the current player to `stdout`
+ * @param game   The game to print
+ * @param types  The types of actions to print, as a combination of the
+ *               `ACTION_FLIP`, `ACTION_ASK` and `ACTION_SHOW` flags (for
+ *               instance `ACTION_ALL`)
+ * @effect       Writes the possible actions of the selected types of the
+ *               current player to `stdout`, if any
  */
-void game_print_actions(const struct Game *game);
+void game_print_actions(const struct Game *game, int types);
 
 /**
  * Prints the actions taken in the current turn

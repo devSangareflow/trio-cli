@@ -11,6 +11,7 @@ setup() {
   run $TRIO
   assert_output --partial 'Usage'
   assert_output --partial 'actions'
+  assert_output --partial '-t|--type'
   assert_output --partial 'players'
   assert_output --partial 'current'
   assert_output --partial 'board'
