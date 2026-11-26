@@ -36,5 +36,6 @@ digraph {
     subcommands -> stream;
 
     trio        -> report;
+    trio        -> game;
     trio        -> subcommands;
 }
