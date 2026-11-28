@@ -1,2 +1,38 @@
+# Build outputs
 bin/
 build/
+*.o
+*.d
+*.a
+*.so
+*.dSYM/
+
+# Debugging and profiling
+core
+core.*
+vgcore.*
+*.gcda
+*.gcno
+*.gcov
+
+# Bats test outputs
+*.tap
+test-results/
+
+# Temporary streams generated while trying the program
+*.tmp
+partie.trio
+*.view.out
+
+# macOS
+.DS_Store
+._*
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+\#*#
+.#*
