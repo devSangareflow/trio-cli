@@ -17,7 +17,7 @@ refléter honnêtement votre utilisation réelle.
   des concepts (par exemple, expliquer une notion du langage C, le
   fonctionnement du code fourni ou un message d'erreur du compilateur), mais
   elle n'a produit aucun code ni aucun texte que j'ai intégré à mon travail.
-* [ ] **Niveau 2 - Aide au débogage.** J'ai écrit moi-même mon code, mais j'ai
+* [X] **Niveau 2 - Aide au débogage.** J'ai écrit moi-même mon code, mais j'ai
   utilisé l'IA pour m'aider à trouver ou à comprendre des erreurs (de
   compilation ou d'exécution), en modifiant ensuite mon code moi-même.
 * [ ] **Niveau 3 - Extraits de code.** J'ai utilisé l'IA pour générer de
@@ -33,6 +33,9 @@ Si vous avez coché un niveau supérieur à 0, précisez ci-dessous les outils
 utilisés et la façon dont vous les avez utilisés (par exemple, quelles parties
 du travail, et quel type de requêtes).
 
-**Outils utilisés:** [...]
+**Outils utilisés:** [claude ai par Anthropic]
 
-**Description de l'utilisation:** [...]
+**Description de l'utilisation:** [J'implémentais chaque nouvelle fonction du travail pratique, 
+le modèle corrigeait mon code là ou ça n'en allait pas, et me proposait de meilleures façons de 
+coder, par exemple : éviter de dupliquer, faute de 
+logique dans l'écriture du code]
