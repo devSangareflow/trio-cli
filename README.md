@@ -158,7 +158,7 @@ information sur la sortie standard.
 
 | Sous-commande    | Description                                                 |
 | ---------------- | ----------------------------------------------------------- |
-| `actions`        | Afficher les actions possibles du joueur courant            |
+| `actions [-t]`   | Afficher les actions possibles du joueur courant, par type  |
 | `board`          | Afficher les valeurs des cartes du plateau                  |
 | `current`        | Afficher le nom du joueur courant                           |
 | `hand <a\|b\|c>` | Afficher la main d'un joueur                                |
@@ -336,7 +336,7 @@ standard. Si les arguments sont invalides ou si le flux est incohérent, un
 message `error: ...` est écrit sur la sortie d'erreur et le programme se
 termine avec le code 1.
 
-### `actions`
+### `actions [-t|--type <types>]`
 
 Affiche toutes les actions que le joueur courant peut effectuer, une par
 ligne, dans la syntaxe des sous-commandes correspondantes. Une action est
@@ -378,7 +378,63 @@ show lowest
 show highest
 ```
 
-Cette sous-commande ne prend aucun argument.
+L'option `-t|--type` permet de n'afficher que certains types d'actions. Sa
+valeur est une liste de types séparés par des virgules, choisis parmi `flip`,
+`ask` et `show`. Elle peut être donnée comme argument séparé (`-t ask`,
+`--type ask`) ou accolée à l'option (`-task`, `--type=ask`). Plus
+précisément:
+
+- si l'option n'apparaît pas, tous les types d'actions sont affichés ;
+- l'ordre d'affichage des actions demeure celui décrit ci-dessus, peu importe
+  l'ordre dans lequel les types sont donnés ;
+- un même type peut apparaître plus d'une fois dans la liste ;
+- l'option peut apparaître plusieurs fois: les types de chaque occurrence
+  s'additionnent (`-t flip -t show` est équivalent à `-t flip,show`) ;
+- si aucune action du type demandé n'est possible, rien n'est affiché et le
+  code de retour est 0.
+
+```sh
+trio actions -t ask < examples/game02.trio
+```
+
+```
+ask a lowest
+ask a highest
+ask b lowest
+ask b highest
+```
+
+```sh
+trio actions --type show,ask < examples/game02.trio
+```
+
+```
+ask a lowest
+ask a highest
+ask b lowest
+ask b highest
+show lowest
+show highest
+```
+
+Les erreurs d'utilisation suivantes sont détectées avant la lecture de l'entrée
+standard. Les arguments sont examinés de gauche à droite et seule la première
+erreur rencontrée est signalée (code de retour 1):
+
+| Situation                                                       | Message                                  |
+| --------------------------------------------------------------- | ---------------------------------------- |
+| L'option `-t` ou `--type` n'est suivie d'aucune valeur          | `error: missing value for option 'type'` |
+| Un type autre que `flip`, `ask` ou `show`, ou un type vide      | `error: invalid action type 'X'`         |
+| Une option inconnue (par exemple `-x` ou `--foo`)               | `error: unknown option 'X'`              |
+| Un argument qui n'est pas une option                            | `error: too many arguments`              |
+
+où `X` est la valeur fautive telle qu'elle a été fournie (incluant les tirets
+pour une option inconnue). Par exemple:
+
+```sh
+trio actions -t flip,,ask < examples/game02.trio   # error: invalid action type ''
+trio actions --foo < examples/game02.trio          # error: unknown option '--foo'
+```
 
 ### `ask <a|b|c> <lowest|highest>`
 
