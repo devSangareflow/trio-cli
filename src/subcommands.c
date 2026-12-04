@@ -26,6 +26,7 @@ void subcommands_run_actions(int types) {
   struct Game game;
   stream_read_trio(&game);
   game_print_actions(&game, types);
+  game_free(&game);
 }
 
 void subcommands_run_board(void) {
