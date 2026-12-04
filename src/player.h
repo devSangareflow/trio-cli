@@ -11,8 +11,6 @@
 // Constants
 // ---------
 
-// The maximum length of a player's name
-#define MAX_PLAYER_NAME 30
 // The maximum number of cards in a player's hand
 #define MAX_HAND_SIZE 9
 // The maximum number of trios a player can collect
@@ -23,8 +21,8 @@
 
 // The state of a single player
 struct Player {
-  // The player's name
-  char name[MAX_PLAYER_NAME + 1];
+  // The player's name, dynamically allocated (NULL if not set yet)
+  char *name;
   // The number of trios collected
   int num_trios;
   // The values of collected trios
@@ -43,20 +41,32 @@ struct Player {
 // --------------
 
 /**
- * Initializes a player with no card, no trio and no known card
+ * Initializes a player with no name, no card, no trio and no known card
  *
  * @param player  The player to initialize
  */
 void player_init(struct Player *player);
 
 /**
- * Sets the name of a player, truncating it to `MAX_PLAYER_NAME` characters
+ * Releases the resources of a player
+ *
+ * The player has no name afterwards, so it can safely be released again.
+ *
+ * @param player  The player to release
+ */
+void player_free(struct Player *player);
+
+/**
+ * Sets the name of a player to a dynamically allocated copy of a name, of
+ * exactly the length of the name, releasing the previous name, if any
  *
  * @param player  The player to update
  * @param name    The name (not necessarily null-terminated)
  * @param length  The number of characters of the name
+ * @return        true if the name was set, false if the memory could not be
+ *                allocated, in which case the previous name is left unchanged
  */
-void player_set_name(struct Player *player, const char *name, int length);
+bool player_set_name(struct Player *player, const char *name, int length);
 
 /**
  * Sets the collected trios of a player, in the given order

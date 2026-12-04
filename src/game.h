@@ -54,6 +54,13 @@ struct Game {
 void game_init(struct Game *game);
 
 /**
+ * Releases the resources of a game, namely those of its players
+ *
+ * @param game  The game to release
+ */
+void game_free(struct Game *game);
+
+/**
  * Sets the current player of a game
  *
  * @param game  The game to update

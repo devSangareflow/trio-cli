@@ -13,3 +13,11 @@ setup() {
   assert_line --index 1 'Bob'
   assert_line --index 2 'Charlie'
 }
+
+@test "trio players prints names longer than 30 characters without truncation" {
+  run $TRIO players < <(sed 's/Bob/Jean-Baptiste Emmanuel Paul de La Fontaine/' $EXAMPLES/game01.trio)
+  assert_success
+  assert_output "Alice
+Jean-Baptiste Emmanuel Paul de La Fontaine
+Charlie"
+}

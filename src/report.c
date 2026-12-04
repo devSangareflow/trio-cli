@@ -219,3 +219,8 @@ void report_no_card_left_to_reveal(char player) {
   fprintf(stderr, "error: player '%c' has no card left to reveal\n", player);
   exit(1);
 }
+
+void report_out_of_memory(void) {
+  fprintf(stderr, "error: out of memory\n");
+  exit(2);
+}
