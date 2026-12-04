@@ -1,0 +1,23 @@
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Compilation
+        run: make build
+      - name: Tests fonctionnels (Bats)
+        run: make test-ci
+      - name: AddressSanitizer / LeakSanitizer
+        run: |
+          gcc -std=c11 -g -fsanitize=address,undefined -o trio-asan src/*.c
+          for f in examples/*.trio; do
+            for c in "actions" "players" "known" "view a" "validate"; do
+              ./trio-asan $c < "$f" > /dev/null
+            done
+          done
