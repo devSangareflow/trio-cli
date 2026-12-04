@@ -41,6 +41,34 @@ void report_invalid_player_key(const char *key);
 void report_unknown_subcommand(const char *cmd);
 
 /**
+ * Reports a "missing value for option" error and exits
+ *
+ * @param option  The name of the option, without dashes (e.g. `type`)
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
+ */
+void report_missing_option_value(const char *option);
+
+/**
+ * Reports an "invalid action type" error and exits
+ *
+ * @param type    The invalid action type (not necessarily null-terminated)
+ * @param length  The number of characters of the invalid action type
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
+ */
+void report_invalid_action_type(const char *type, int length);
+
+/**
+ * Reports an "unknown option" error and exits
+ *
+ * @param option  The unknown option, as provided (including its dashes)
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
+ */
+void report_unknown_option(const char *option);
+
+/**
  * Reports a "missing field" error and exits
  *
  * @param type  The field type (`key` or `section`)
@@ -322,6 +350,15 @@ void report_invalid_board_position(const char *pos);
 void report_board_position_already_taken(int pos);
 
 /**
+ * Reports a "board position already flipped this turn" error and exits
+ *
+ * @param pos  The 1-based board position
+ * @effect     Writes an error message to `stderr` and terminates the program
+ *             with exit code 1
+ */
+void report_board_position_already_flipped(int pos);
+
+/**
  * Reports a "player cannot ask themselves" error and exits
  *
  * @param player  The player key
@@ -329,5 +366,14 @@ void report_board_position_already_taken(int pos);
  *                program with exit code 1
  */
 void report_player_cannot_ask_self(char player);
+
+/**
+ * Reports a "no card left to reveal" error and exits
+ *
+ * @param player  The player key
+ * @effect        Writes an error message to `stderr` and terminates the
+ *                program with exit code 1
+ */
+void report_no_card_left_to_reveal(char player);
 
 #endif

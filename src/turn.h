@@ -135,4 +135,26 @@ int turn_rank(const struct Turn *turn, int index);
  */
 int turn_count(const struct Turn *turn, int index);
 
+/**
+ * Returns true if a card of the board at a given position was flipped by one
+ * of the actions of a turn
+ *
+ * @param turn  The turn
+ * @param pos   The 1-based position of the card
+ * @return      true if an action of the form `board <pos>` was taken during
+ *              the turn, false otherwise
+ */
+bool turn_has_flip(const struct Turn *turn, int pos);
+
+/**
+ * Returns the number of actions of a turn that reveal one of a player's
+ * cards, whether the lowest or the highest one
+ *
+ * @param turn  The turn
+ * @param p     The index of the player (0=a, 1=b, 2=c)
+ * @return      The number of actions of the form `<p> lowest` or
+ *              `<p> highest` taken during the turn
+ */
+int turn_count_reveals(const struct Turn *turn, int p);
+
 #endif

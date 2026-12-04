@@ -158,6 +158,7 @@ information sur la sortie standard.
 
 | Sous-commande    | Description                                                 |
 | ---------------- | ----------------------------------------------------------- |
+| `actions [-t]`   | Afficher les actions possibles du joueur courant, par type  |
 | `board`          | Afficher les valeurs des cartes du plateau                  |
 | `current`        | Afficher le nom du joueur courant                           |
 | `hand <a\|b\|c>` | Afficher la main d'un joueur                                |
@@ -186,12 +187,22 @@ nouveau flux TRIO sur la sortie standard.
 Au début d'un tour, le joueur courant effectue deux actions parmi:
 
 - `flip <1-9>`: retourner une carte du plateau qui n'a pas été collectée dans
-  un trio ;
+  un trio et qui n'a pas déjà été retournée pendant le tour ;
 - `ask <a|b|c> <lowest|highest>`: demander à un *autre* joueur (un joueur ne
   peut pas se demander à lui-même) de révéler sa plus petite ou sa plus grande
   carte encore en main ;
 - `show <lowest|highest>`: révéler volontairement sa propre plus petite ou plus
   grande carte.
+
+Une carte révélée reste visible jusqu'à la fin du tour: il est donc impossible
+de la révéler une deuxième fois pendant ce même tour. Ainsi, un joueur n'a plus
+de carte à révéler lorsque le nombre d'actions `<joueur> lowest` ou `<joueur>
+highest` du tour courant est supérieur ou égal au nombre de cartes de sa main;
+on ne peut alors plus lui demander de carte (`ask`), et il ne peut plus en
+révéler lui-même (`show`).
+
+La sous-commande `actions` permet d'obtenir la liste de toutes les actions que
+le joueur courant peut effectuer, compte tenu de ces règles.
 
 Si la valeur de la carte révélée par la deuxième action ne correspond pas
 à celle révélée par la première action, alors le tour se termine immédiatement
@@ -325,6 +336,106 @@ standard. Si les arguments sont invalides ou si le flux est incohérent, un
 message `error: ...` est écrit sur la sortie d'erreur et le programme se
 termine avec le code 1.
 
+### `actions [-t|--type <types>]`
+
+Affiche toutes les actions que le joueur courant peut effectuer, une par
+ligne, dans la syntaxe des sous-commandes correspondantes. Une action est
+possible si elle n'entraîne aucune erreur (voir [Déroulement d'un
+tour](#déroulement-dun-tour)):
+
+- `flip <1-9>`, si la carte n'a pas été collectée dans un trio et n'a pas déjà
+  été retournée pendant le tour courant ;
+- `ask <a|b|c> <lowest|highest>`, si le joueur interrogé n'est pas le joueur
+  courant et qu'il lui reste au moins une carte à révéler ;
+- `show <lowest|highest>`, s'il reste au joueur courant au moins une carte
+  à révéler.
+
+Les actions sont affichées dans l'ordre suivant: d'abord les `flip`, par
+position croissante, puis les `ask`, par joueur (`a`, `b`, `c`) puis par
+direction (`lowest` avant `highest`), et finalement les `show` (`lowest` avant
+`highest`). Par exemple, dans `examples/game02.trio`, c'est au tour de Charlie
+(`c`), la carte à la position 3 a été collectée et Alice a déjà révélé sa plus
+petite carte pendant le tour:
+
+```sh
+trio actions < examples/game02.trio
+```
+
+```
+flip 1
+flip 2
+flip 4
+flip 5
+flip 6
+flip 7
+flip 8
+flip 9
+ask a lowest
+ask a highest
+ask b lowest
+ask b highest
+show lowest
+show highest
+```
+
+L'option `-t|--type` permet de n'afficher que certains types d'actions. Sa
+valeur est une liste de types séparés par des virgules, choisis parmi `flip`,
+`ask` et `show`. Elle peut être donnée comme argument séparé (`-t ask`,
+`--type ask`) ou accolée à l'option (`-task`, `--type=ask`). Plus
+précisément:
+
+- si l'option n'apparaît pas, tous les types d'actions sont affichés ;
+- l'ordre d'affichage des actions demeure celui décrit ci-dessus, peu importe
+  l'ordre dans lequel les types sont donnés ;
+- un même type peut apparaître plus d'une fois dans la liste ;
+- l'option peut apparaître plusieurs fois: les types de chaque occurrence
+  s'additionnent (`-t flip -t show` est équivalent à `-t flip,show`) ;
+- si aucune action du type demandé n'est possible, rien n'est affiché et le
+  code de retour est 0.
+
+```sh
+trio actions -t ask < examples/game02.trio
+```
+
+```
+ask a lowest
+ask a highest
+ask b lowest
+ask b highest
+```
+
+```sh
+trio actions --type show,ask < examples/game02.trio
+```
+
+```
+ask a lowest
+ask a highest
+ask b lowest
+ask b highest
+show lowest
+show highest
+```
+
+Les erreurs d'utilisation suivantes sont détectées avant la lecture de l'entrée
+standard. Les arguments sont examinés de gauche à droite et seule la première
+erreur rencontrée est signalée (code de retour 1):
+
+| Situation                                                       | Message                                  |
+| --------------------------------------------------------------- | ---------------------------------------- |
+| L'option `-t` ou `--type` n'est suivie d'aucune valeur          | `error: missing value for option 'type'` |
+| Un type autre que `flip`, `ask` ou `show`, ou un type vide      | `error: invalid action type 'X'`         |
+| Une option inconnue (par exemple `-x` ou `--foo`)               | `error: unknown option 'X'`              |
+| Un argument qui n'est pas une option                            | `error: too many arguments`              |
+
+où `X` est la valeur fautive telle qu'elle a été fournie (incluant les tirets
+pour une option inconnue). Par exemple:
+
+```sh
+trio actions -t flip,,ask < examples/game02.trio   # error: invalid action type ''
+trio actions --foo < examples/game02.trio          # error: unknown option '--foo'
+```
+
 ### `ask <a|b|c> <lowest|highest>`
 
 Demande au joueur indiqué de révéler sa plus petite (`lowest`) ou sa plus
@@ -333,11 +444,14 @@ L'action `<joueur> <lowest|highest>` est ajoutée au tour et la carte révélée
 devient publiquement connue (le compteur de cartes connues du joueur interrogé
 augmente de 1). Si l'action complète un trio, les trois cartes sont plutôt
 retirées du jeu: les cartes du joueur qui faisaient partie du trio ne sont plus
-comptées comme connues. Un joueur ne peut pas s'interroger lui-même:
+comptées comme connues. Un joueur ne peut pas s'interroger lui-même, et on ne
+peut pas interroger un joueur qui n'a plus de carte à révéler pendant le tour
+(voir [Déroulement d'un tour](#déroulement-dun-tour)):
 
 ```sh
 trio ask b lowest < examples/game01.trio | trio turn   # Bob's lowest
 trio ask a lowest < examples/game01.trio               # error: player 'a' cannot ask themselves
+trio ask b lowest < examples/game13.trio               # error: player 'b' has no card left to reveal
 ```
 
 ### `board`
@@ -361,15 +475,17 @@ Retourne la carte à la position indiquée du plateau (les positions sont
 numérotées de 1 à 9, de gauche à droite dans l'affichage de `board`) et
 écrit le flux TRIO mis à jour. La valeur de la carte devient publiquement
 connue (`K`) et l'action `board <pos>` est ajoutée au tour. Il est une erreur
-de retourner une carte déjà collectée dans un trio (`_`). En revanche, une
-carte connue (`K`) peut être retournée à nouveau lors d'un tour ultérieur,
-puisque, comme dans le jeu réel, les cartes retournées sont remises face
-cachée à la fin de chaque tour. Si c'est la deuxième ou la troisième
+de retourner une carte déjà collectée dans un trio (`_`), ainsi qu'une carte
+déjà retournée pendant le tour courant, puisqu'elle est encore face visible.
+En revanche, une carte connue (`K`) peut être retournée à nouveau lors d'un
+tour ultérieur, puisque, comme dans le jeu réel, les cartes retournées sont
+remises face cachée à la fin de chaque tour. Si c'est la deuxième ou la troisième
 action du tour, elle est résolue comme décrit dans [Déroulement d'un
 tour](#déroulement-dun-tour).
 
 ```sh
 trio flip 3 < examples/game01.trio | trio board   # ? ? 11 ? ? ? ? ? ?
+trio flip 5 < examples/game01_after_flip_5.trio   # error: board position 5 was already flipped this turn
 ```
 
 ### `hand <a|b|c>`
@@ -429,10 +545,12 @@ Charlie: 0
 
 Équivalent de `ask`, mais pour le joueur courant: il révèle sa propre plus
 petite ou plus grande carte. Il n'est donc pas nécessaire (ni possible) de
-spécifier le joueur.
+spécifier le joueur. Comme pour `ask`, c'est une erreur si le joueur courant
+n'a plus de carte à révéler pendant le tour.
 
 ```sh
 trio show highest < examples/game01.trio | trio known   # Alice: highest card is 12
+trio show lowest < examples/game12.trio                 # error: player 'c' has no card left to reveal
 ```
 
 ### `trios`
@@ -495,6 +613,7 @@ quelques actions en redirigeant chaque sortie vers l'entrée suivante:
 
 ```sh
 trio init < examples/game01.init | trio ask b lowest | trio flip 3 > partie.trio
+trio actions < partie.trio
 trio score < partie.trio
 trio winner < partie.trio
 ```

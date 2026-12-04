@@ -68,6 +68,43 @@ setup() {
   assert_stderr --partial "error: player 'a' cannot ask themselves"
 }
 
+@test "trio ask a lowest < game12.trio prints error on stderr when player has no card left" {
+  run --separate-stderr $TRIO ask a lowest < $EXAMPLES/game12.trio
+  assert_failure 1
+  assert_stderr --partial "error: player 'a' has no card left to reveal"
+}
+
+@test "trio ask a highest < game12.trio prints error on stderr when player has no card left" {
+  run --separate-stderr $TRIO ask a highest < $EXAMPLES/game12.trio
+  assert_failure 1
+  assert_stderr --partial "error: player 'a' has no card left to reveal"
+}
+
+@test "trio ask b lowest < game13.trio prints error on stderr when both cards were revealed" {
+  run --separate-stderr $TRIO ask b lowest < $EXAMPLES/game13.trio
+  assert_failure 1
+  assert_stderr --partial "error: player 'b' has no card left to reveal"
+}
+
+@test "trio ask b highest < game13.trio prints error on stderr when both cards were revealed" {
+  run --separate-stderr $TRIO ask b highest < $EXAMPLES/game13.trio
+  assert_failure 1
+  assert_stderr --partial "error: player 'b' has no card left to reveal"
+}
+
+@test "trio ask c lowest < game12.trio reports asking themselves before no card left" {
+  run --separate-stderr $TRIO ask c lowest < $EXAMPLES/game12.trio
+  assert_failure 1
+  assert_stderr --partial "error: player 'c' cannot ask themselves"
+  refute_stderr --partial "no card left"
+}
+
+@test "trio ask b lowest < game12.trio is allowed when player has cards left" {
+  run $TRIO ask b lowest < $EXAMPLES/game12.trio
+  assert_success
+  assert_output --partial "current: a"
+}
+
 @test "trio ask without player key prints error on stderr" {
   run --separate-stderr $TRIO ask
   assert_failure 1

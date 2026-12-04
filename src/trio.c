@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "game.h"
 #include "report.h"
 #include "subcommands.h"
 
@@ -20,6 +21,10 @@ static void print_help(void) {
   printf("If no subcommand is provided, this help is printed.\n");
   printf("\n");
   printf("Subcommands:\n");
+  printf("  actions [-t|--type <types>]\n");
+  printf("               print the possible actions of the current player,\n");
+  printf("               only of the given types if -t|--type is used\n");
+  printf("               (comma-separated list of flip, ask and show)\n");
   printf("  ask <a|b|c> <lowest|highest>  ask a player to reveal a card\n");
   printf("  board        print the board\n");
   printf("  current      print the current player\n");
@@ -40,6 +45,84 @@ static void print_help(void) {
 
 // CLI
 // ---
+
+/**
+ * Returns the flag of an action type
+ *
+ * @param type    The action type (not necessarily null-terminated)
+ * @param length  The number of characters of the action type
+ * @return        The flag of the action type (`ACTION_FLIP`, `ACTION_ASK` or
+ *                `ACTION_SHOW`), or 0 if it is not a valid action type
+ */
+static int action_type_flag(const char *type, int length) {
+  if (length == 4 && strncmp(type, "flip", 4) == 0) return ACTION_FLIP;
+  if (length == 3 && strncmp(type, "ask", 3) == 0) return ACTION_ASK;
+  if (length == 4 && strncmp(type, "show", 4) == 0) return ACTION_SHOW;
+  return 0;
+}
+
+/**
+ * Parses a comma-separated list of action types (e.g. `flip,ask`)
+ *
+ * A type may appear more than once in the list.
+ *
+ * @param list  The list of action types
+ * @return      The combination of the flags of the action types of the list
+ * @effect      Terminates the program via `report_invalid_action_type` on the
+ *              first invalid action type of the list, including an empty one
+ *              (as in `flip,,ask`); otherwise none
+ */
+static int parse_action_types(const char *list) {
+  int types = 0;
+  for (;;) {
+    int length = strcspn(list, ",");
+    int flag = action_type_flag(list, length);
+    if (flag == 0)
+      report_invalid_action_type(list, length);
+    types |= flag;
+    if (list[length] == '\0')
+      return types;
+    list += length + 1;
+  }
+}
+
+/**
+ * Parses the options of the actions subcommand, from left to right
+ *
+ * The option `-t|--type` takes a comma-separated list of action types, either
+ * as the next argument (`-t flip`, `--type flip`) or attached to the option
+ * (`-tflip`, `--type=flip`). It may appear several times, in which case the
+ * types of all its occurrences are combined.
+ *
+ * @param argc  The number of arguments
+ * @param argv  The arguments, `argv[1]` being the `actions` subcommand
+ * @return      The combination of the flags of the selected action types, or
+ *              `ACTION_ALL` if the option does not appear
+ * @effect      Terminates the program via `report_missing_option_value`,
+ *              `report_invalid_action_type`, `report_unknown_option` or
+ *              `report_too_many_args` on the first invalid argument;
+ *              otherwise none
+ */
+static int parse_actions_options(int argc, char *argv[]) {
+  int types = 0;
+  for (int i = 2; i < argc; i++) {
+    const char *arg = argv[i];
+    if (strcmp(arg, "-t") == 0 || strcmp(arg, "--type") == 0) {
+      if (i + 1 == argc)
+        report_missing_option_value("type");
+      types |= parse_action_types(argv[++i]);
+    } else if (strncmp(arg, "--type=", 7) == 0) {
+      types |= parse_action_types(arg + 7);
+    } else if (strncmp(arg, "-t", 2) == 0) {
+      types |= parse_action_types(arg + 2);
+    } else if (arg[0] == '-' && arg[1] != '\0') {
+      report_unknown_option(arg);
+    } else {
+      report_too_many_args();
+    }
+  }
+  return types == 0 ? ACTION_ALL : types;
+}
 
 /**
  * Validates the command-line arguments
@@ -84,6 +167,8 @@ static void check_args(int argc, char *argv[]) {
       report_too_many_args();
     else if (strcmp(argv[2], "lowest") != 0 && strcmp(argv[2], "highest") != 0)
       report_invalid_direction(argv[2]);
+  } else if (strcmp(argv[1], "actions") == 0) {
+    parse_actions_options(argc, argv);
   } else if (argc > 2) {
     report_too_many_args();
   }
@@ -117,6 +202,8 @@ static void dispatch(int argc, char *argv[]) {
     subcommands_run_winner();
   } else if (strcmp(argv[1], "known") == 0) {
     subcommands_run_known();
+  } else if (strcmp(argv[1], "actions") == 0) {
+    subcommands_run_actions(parse_actions_options(argc, argv));
   } else if (strcmp(argv[1], "ask") == 0) {
     subcommands_run_ask(argv[2][0], argv[3]);
   } else if (strcmp(argv[1], "show") == 0) {

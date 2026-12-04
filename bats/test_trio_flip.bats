@@ -36,6 +36,31 @@ setup() {
   assert_stderr --partial "error: board position 3 is already taken"
 }
 
+@test "trio flip on position flipped by the last action of the turn prints error on stderr" {
+  run --separate-stderr $TRIO flip 5 < $EXAMPLES/game01_after_flip_5.trio
+  assert_failure 1
+  assert_stderr --partial "error: board position 5 was already flipped this turn"
+}
+
+@test "trio flip on position flipped by an earlier action of the turn prints error on stderr" {
+  run --separate-stderr $TRIO flip 4 < $EXAMPLES/game01_after_flip_4_ask_b_lowest.trio
+  assert_failure 1
+  assert_stderr --partial "error: board position 4 was already flipped this turn"
+}
+
+@test "trio flip on taken position reports taken before already flipped" {
+  run --separate-stderr $TRIO flip 3 < $EXAMPLES/game02.trio
+  assert_failure 1
+  assert_stderr --partial "error: board position 3 is already taken"
+  refute_stderr --partial "already flipped"
+}
+
+@test "trio flip on known position flipped during a previous turn is allowed" {
+  run $TRIO flip 6 < $EXAMPLES/game02.trio
+  assert_success
+  assert_output --partial "board_state: ? ? _ ? ? K ? ? ?"
+}
+
 @test "trio flip 1 < game01_after_flip_5.trio ends turn on mismatch" {
   run $TRIO flip 1 < $EXAMPLES/game01_after_flip_5.trio
   assert_output "$(cat $EXAMPLES/game01_after_flip_5_flip_1.trio)"

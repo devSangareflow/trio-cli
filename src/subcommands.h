@@ -21,6 +21,17 @@ void subcommands_run_init(void);
 // -------
 
 /**
+ * Runs the actions subcommand
+ *
+ * @param types  The types of actions to print, as a combination of the
+ *               `ACTION_*` flags (see `game_print_actions`)
+ * @effect       Reads a TRIO stream from `stdin` and writes the actions of
+ *               the given types that the current player can take to
+ *               `stdout`, one per line
+ */
+void subcommands_run_actions(int types);
+
+/**
  * Runs the board subcommand
  *
  * @effect  Reads a TRIO stream from `stdin` and writes the board to `stdout`
@@ -118,7 +129,7 @@ void subcommands_run_winner(void);
  * @param direction  The direction to reveal (`lowest` or `highest`)
  * @effect           Reads a TRIO stream from `stdin` and writes the result to
  *                   `stdout`; terminates the program if the player asks
- *                   themselves
+ *                   themselves or has no card left to reveal
  */
 void subcommands_run_ask(char key, const char *direction);
 
@@ -127,7 +138,8 @@ void subcommands_run_ask(char key, const char *direction);
  *
  * @param pos  The 1-based board position to flip
  * @effect     Reads a TRIO stream from `stdin` and writes the result to
- *             `stdout`; terminates the program if the position is taken
+ *             `stdout`; terminates the program if the position is taken or
+ *             was already flipped during the current turn
  */
 void subcommands_run_flip(int pos);
 
@@ -136,7 +148,8 @@ void subcommands_run_flip(int pos);
  *
  * @param direction  The direction to reveal (`lowest` or `highest`)
  * @effect           Reads a TRIO stream from `stdin` and writes the result to
- *                   `stdout`
+ *                   `stdout`; terminates the program if the current player
+ *                   has no card left to reveal
  */
 void subcommands_run_show(const char *direction);
 

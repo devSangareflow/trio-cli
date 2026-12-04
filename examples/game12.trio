@@ -1,0 +1,28 @@
+players:
+  a: Alice
+  b: Bob
+  c: Charlie
+current: c
+turn:
+  - a lowest
+  - c highest
+board_state: ? ? K ? ? ? ? ? ?
+known:
+  a:
+    lowest: 1
+    highest: 0
+  b:
+    lowest: 0
+    highest: 0
+  c:
+    lowest: 0
+    highest: 1
+trios:
+  a: 1 2
+  b: 3 4
+  c: 5 6
+board: 9 12 7 10 8 11 8 9 10
+hands:
+  a: 7
+  b: 8 9 10 11 11 12 12
+  c: 7
